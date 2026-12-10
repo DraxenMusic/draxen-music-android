@@ -467,8 +467,8 @@ window.draxenLoadBase64 = async function(name, b64){
     let blob = new Blob([bytes], {type:'audio/mpeg'});
     let file = new File([blob], name, {type:'audio/mpeg'});
     // Reusar la misma logica de cargar que ya tiene el editor: crear un input temporal
-    let dt = new DataTransfer(); dt.items.add(file);
-    let fa = document.getElementById('fa'); fa.files = dt.files; fa.dispatchEvent(new Event('change', {bubbles:true}));
+    // fix DataTransfer no sirve en WebView
+    let fa = document.getElementById('fa'); if(fa && fa.onchange){ fa.onchange({target:{files:[file]}}); } else { alert('No encontre onchange'); }
   }catch(e){ alert('Error cargando nativo: '+e.message); }
 };
 // Si existe puente nativo, el boton + Cancion usa el nativo
