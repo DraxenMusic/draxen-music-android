@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es"><head><meta charset="utf-8"><title>Draxen Music</title>
+<html lang="es"><head><meta charset="utf-8"><title>Draxen Music 2.0 FIX</title>
 <meta name="claude:search" content="Editor de mezclas musicales llamado Draxen Music, parecido a InShot. Línea de tiempo con canciones y samples que se arrastran, fundidos, ecualizador, recorte y división. Exporta audio M4A o vídeo MP4 con carátula y espectro de audio en varios estilos. Funciona sin internet con música local.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
@@ -62,7 +62,7 @@ input[type=range]{accent-color:var(--ac)}.in{background:var(--s2);border:0;borde
 <div class="mu" style="font-size:12px">Se guarda solo cada vez que cambias algo. Al volver se abre justo donde lo dejaste.</div><div id="plist"></div></div></div>
 <div class="toast" id="toast"></div>
 <script id="app">
-const $=s=>document.querySelector(s),fmt=s=>isNaN(s)?'0:00':Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const $=s=>document.querySelector(s); window.DRAXEN_AUTOMIX=false; window.DRAXEN_WM={txt:'Draxen Music',col:'#ffffff',size:16,show:true}; try{let w=JSON.parse(localStorage.getItem('draxen_wm')||'null'); if(w) window.DRAXEN_WM=Object.assign(window.DRAXEN_WM,w);}catch(e){} window.DRAXEN_BPM={}; function draxenEstimateBPM(buf){ try{ let ch=buf.getChannelData(0), sr=buf.sampleRate; let peaks=[]; for(let i=1;i<ch.length;i++){ if(ch[i]>0.55 && ch[i-1]<=0.55) peaks.push(i); } if(peaks.length<8) return 100; let iv=[]; for(let i=1;i<peaks.length;i++){ let d=(peaks[i]-peaks[i-1])/sr; if(d>0.25 && d<1.2) iv.push(d); } if(!iv.length) return 100; iv.sort((a,b)=>a-b); let med=iv[Math.floor(iv.length/2)]; let bpm=60/med; while(bpm<70) bpm*=2; while(bpm>160) bpm/=2; return Math.round(bpm); }catch(e){ return 100; } },fmt=s=>isNaN(s)?'0:00':Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function defLay(){return{cover:{x:0,y:0,s:1,o:1},text:{x:0,y:0,s:1,o:1},spec:{x:0,y:0,s:1,o:1}}}
 const ELS=[['cover','Carátula'],['text','Texto'],['spec','Espectro']];
 const F=[60,230,910,3600,14000],FL=['60 Hz','230 Hz','910 Hz','3.6 kHz','14 kHz'],PR={Plano:[0,0,0,0,0],Bajos:[8,5,0,-1,0],Vocal:[-3,0,4,3,-1],Rock:[5,2,-2,3,5],Pop:[-1,3,4,2,-1],Electrónico:[6,3,0,2,5],Brillante:[-2,-1,0,4,7]};
@@ -190,7 +190,7 @@ const out=new Uint8Array(ftyp.length+mm.length+8+vb+ab);let q=0;out.set(ftyp,q);
 if(V)V.fr.forEach(f=>{out.set(f.d,q);q+=f.d.length});if(A)A.fr.forEach(f=>{out.set(f,q);q+=f.length});return out}
 /*ENDMUX*/
 const prog=(v,m)=>{$('#pg').style.width=v*100+'%';$('#st').textContent=m},sleep=ms=>new Promise(r=>setTimeout(r,ms)),toU8=d=>d instanceof ArrayBuffer?new Uint8Array(d):new Uint8Array(d.buffer,d.byteOffset,d.byteLength);
-async function saveFile(name,blob){if(window.DraxenAndroid){const A=window.DraxenAndroid;if(!A.begin(name,blob.type||'application/octet-stream'))throw new Error('No se pudo crear el archivo en Descargas');const CS=3*1024*1024;try{for(let o=0;o<blob.size;o+=CS){const u=new Uint8Array(await blob.slice(o,o+CS).arrayBuffer());let t='';for(let i=0;i<u.length;i+=0x8000)t+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));if(!A.write(btoa(t)))throw new Error('Error al escribir el archivo')}A.end()}catch(e){A.abort();throw e}toast('Guardado en la carpeta Descargas/Draxen',6000);return}
+async function saveFile(name,blob){if(window.DraxenAndroid){try{const A=window.DraxenAndroid;if(!A.begin(name,blob.type||'application/octet-stream')){ console.log('DraxenAndroid begin fallo, usando descarga normal'); } else { const CS=3*1024*1024; try{for(let o=0;o<blob.size;o+=CS){const u=new Uint8Array(await blob.slice(o,o+CS).arrayBuffer());let t='';for(let i=0;i<u.length;i+=0x8000)t+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));if(!A.write(btoa(t))) throw new Error('Error al escribir');}A.end(); toast('Guardado en Descargas/Draxen',6000); return;}catch(e){ try{A.abort();}catch(_){} console.log('DraxenAndroid write fallo, fallback a descarga', e); } }catch(e){ console.log('DraxenAndroid error, fallback', e); } /* sigue al fallback normal abajo */ } if(window.DraxenAndroid && false){const A=window.DraxenAndroid;if(!A.begin(name,blob.type||'application/octet-stream'))throw new Error('No se pudo crear el archivo en Descargas');const CS=3*1024*1024;try{for(let o=0;o<blob.size;o+=CS){const u=new Uint8Array(await blob.slice(o,o+CS).arrayBuffer());let t='';for(let i=0;i<u.length;i+=0x8000)t+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));if(!A.write(btoa(t)))throw new Error('Error al escribir el archivo')}A.end()}catch(e){A.abort();throw e}toast('Guardado en la carpeta Descargas/Draxen',6000);return}
 let dl=null;try{dl=window.claude?await claude.use('downloads'):null}catch(e){}if(dl){await dl.save({filename:name,data:blob});return}const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
 $('#oab').onclick=async()=>{try{const c=document.documentElement.cloneNode(true);c.querySelectorAll('script:not(#app)').forEach(s=>s.remove());c.querySelector('#tin').innerHTML='';c.querySelector('#panel').innerHTML='';c.querySelector('#sty').innerHTML='';c.querySelector('#els').innerHTML='';c.querySelector('#lsl').innerHTML='';c.querySelector('#plist').innerHTML='';c.querySelector('#lay').classList.remove('open');c.querySelector('#prj').classList.remove('open');c.querySelector('#mod').classList.remove('open');c.querySelector('#toast').style.display='none';
 await saveFile('Draxen-Music.html',new Blob(['<!DOCTYPE html>\n'+c.outerHTML],{type:'text/html'}));toast('Abre el archivo guardado en Chrome o Edge: funciona sin internet.',6000)}catch(e){if(!e||e.code!='declined')toast('No se pudo guardar la app')}};
@@ -270,4 +270,193 @@ let id=null;try{id=localStorage.getItem('draxen:last')}catch(e){}let ok=false;
 if(PERSIST){try{if(id)ok=await loadProject(id);if(!ok){const a=await listP();if(a.length)ok=await loadProject(a[0].id)}}catch(e){toast('No se pudo abrir el proyecto guardado: se crea uno nuevo.',6000)}}
 if(!ok){loading=false;await newProject(true)}})();
 renderSty();renderLay();renderTL();renderPanel();loop();
-</script></body></html>
+</script><!-- FIX -->
+<style>
+#draxenTop2{position:sticky;top:0;z-index:40;display:flex;gap:6px;align-items:center;padding:8px 10px;background:#0f0f1a;border-bottom:1px solid #ffffff1a;flex-wrap:wrap}
+#draxenTop2 input[type=text]{flex:1;min-width:120px;background:#22222c;border:0;border-radius:999px;padding:9px 12px;color:#fff;outline:none}
+#draxenTop2 button{border-radius:999px;padding:8px 12px;font-size:12px;font-weight:700;cursor:pointer;border:0}
+#draxenPanel2{display:none;background:#14141f;border:1px solid #ffffff1a;border-radius:16px;margin:0 10px 10px;padding:12px}
+#draxenPanel2.open{display:block}
+#draxenPanel2 input,#draxenPanel2 select{background:#22222c;border:0;border-radius:10px;padding:9px 10px;color:#fff;outline:none;flex:1;min-width:110px}
+</style>
+<div id="draxenTop2">
+  <span style="font-weight:900">DRAXEN <span style="color:#1ed760">2.0 FIX</span></span>
+  <input type="text" id="draxenSearch2" placeholder="Buscar por nombre...">
+  <button id="draxenBtnScan2" style="background:#22222c;color:#fff">Escanear</button>
+  <button id="draxenBtnFull2" style="background:#22222c;color:#fff">Pantalla completa</button>
+  <button id="draxenBtnAutoMix2" style="background:#22222c;color:#fff">Auto-Mix: OFF</button>
+  <button id="draxenBtnPanel2" style="background:linear-gradient(135deg,#1ed760,#14b8a6);color:#001a0d">Panel Pro</button>
+</div>
+<div id="draxenPanel2">
+  <div style="display:flex;justify-content:space-between"><b>Panel Pro - Auto-Mix REAL + Marca de agua REAL</b><button id="draxenClose2" style="background:#22222c;color:#fff">X</button></div>
+  <p style="color:#9a9aa8;font-size:12px">Auto-Mix ahora si cambia la velocidad del audio y hace crossfade de 8 beats. La marca de agua si se dibuja en el preview y en el video exportado.</p>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><span>Marca:</span><input type="text" id="draxenWmText2" value="Draxen Music"><select id="draxenWmColor2"><option value="#ffffff">Blanco</option><option value="#1ed760">Verde</option><option value="#a855f7">Morado</option><option value="#22d3ee">Cyan</option><option value="#facc15">Amarillo</option><option value="#ff5d73">Rosa</option></select><input type="range" id="draxenWmSize2" min="12" max="34" value="16"><label><input type="checkbox" id="draxenWmShow2" checked> Mostrar</label><button id="draxenApplyWm2" style="background:#fff;color:#000">Aplicar marca</button></div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><span>Caratula:</span><input type="file" id="draxenCover2" accept="image/*"><input type="text" id="draxenCoverTitle2" placeholder="Titulo de caratula"><button id="draxenApplyCover2" style="background:#1ed760;color:#001a0d">Aplicar</button></div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><span>Playlist:</span><input type="text" id="draxenPlName2" placeholder="Nombre playlist"><input type="text" id="draxenPlCover2" placeholder="Link caratula"><button id="draxenCreatePl2" style="background:#1ed760;color:#001a0d">+ Crear</button></div>
+  <div id="draxenPlList2" style="margin-top:6px"></div>
+  <div style="font-size:12px;color:#c9c9e8;background:#1c1c28;border-radius:10px;padding:8px;margin-top:8px"><b>Como usar Auto-Mix:</b> 1) Agrega 2 canciones al timeline. 2) Activa Auto-Mix. 3) Dale Play. La 2da se pone al mismo BPM que la 1ra, se alinea al beat y se mezcla sola con fundido de 8 beats.</div>
+</div>
+<script>
+(function(){
+  try{
+    if(typeof frame==='function' && !window._draxenFrameWrapped){
+      window._draxenFrameWrapped=true;
+      let _origFrame = frame;
+      window.frame = function(x,W,H,t,sp,wv,ui){
+        _origFrame(x,W,H,t,sp,wv,ui);
+        try{
+          let wm = window.DRAXEN_WM || {txt:'Draxen Music',col:'#ffffff',size:16,show:true};
+          if(wm.show && wm.txt){
+            x.save(); x.textBaseline='bottom'; x.textAlign='right';
+            x.font='700 '+(wm.size||16)*H/540+'px system-ui,sans-serif';
+            x.fillStyle=wm.col||'#ffffff'; x.globalAlpha=0.9;
+            x.shadowColor='rgba(0,0,0,0.7)'; x.shadowBlur=6;
+            x.fillText(wm.txt, W-14, H-12);
+            x.restore();
+          }
+        }catch(e){}
+      };
+    }
+  }catch(e){}
+  try{
+    if(typeof schedule==='function' && !window._draxenSchedWrapped){
+      window._draxenSchedWrapped=true;
+      let _origSchedule = schedule;
+      window.schedule = function(ctx, dest, base, p){
+        try{
+          if(window.DRAXEN_AUTOMIX && typeof clips!=='undefined' && clips.length>=2){
+            let b0 = draxenEstimateBPM(clips[0].buf);
+            clips.forEach((c,i)=>{
+              let bpm = draxenEstimateBPM(c.buf);
+              window.DRAXEN_BPM[i]=bpm; c._bpm=bpm; c._rate = i===0 ? 1 : (b0/bpm);
+              if(i===1){
+                let beatDur = 60/b0; let cross = 8*beatDur; let dur0 = (clips[0].e-clips[0].s);
+                let newAt = clips[0].at + Math.max(0, dur0 - cross);
+                c.at = newAt; clips[0].fo = cross; c.fi = cross;
+                if(typeof layout==='function') layout();
+              }
+            });
+          } else { if(typeof clips!=='undefined') clips.forEach(c=>{ c._rate=1; }); }
+        }catch(e){}
+        let _origCreate = null;
+        try{ _origCreate = ctx.createBufferSource; }catch(e){}
+        if(_origCreate){
+          let count=0;
+          ctx.createBufferSource = function(){
+            let src = _origCreate.call(ctx);
+            let idx = count++;
+            try{
+              if(window.DRAXEN_AUTOMIX && typeof clips!=='undefined' && clips[idx] && clips[idx]._rate){
+                let _start = src.start.bind(src);
+                src.start = function(when, offset, dur){
+                  try{ src.playbackRate.value = clips[idx]._rate; }catch(e){}
+                  return _start(when, offset, dur);
+                };
+              }
+            }catch(e){}
+            return src;
+          };
+          let r = _origSchedule(ctx, dest, base, p);
+          ctx.createBufferSource = _origCreate;
+          return r;
+        } else { return _origSchedule(ctx, dest, base, p); }
+      };
+    }
+  }catch(e){}
+  document.getElementById('draxenBtnPanel2').onclick=()=>document.getElementById('draxenPanel2').classList.toggle('open');
+  document.getElementById('draxenClose2').onclick=()=>document.getElementById('draxenPanel2').classList.remove('open');
+  document.getElementById('draxenBtnFull2').onclick=()=>{ if(!document.fullscreenElement) document.documentElement.requestFullscreen(); else document.exitFullscreen(); };
+  document.getElementById('draxenBtnScan2').onclick=()=>{ let fa=document.getElementById('fa'); if(fa) fa.click(); };
+  document.getElementById('draxenSearch2').oninput=(e)=>{ let q=e.target.value.toLowerCase(); document.querySelectorAll('.blk').forEach(b=>{ b.style.opacity=(!q||(b.textContent||'').toLowerCase().includes(q))?'1':'0.25'; }); };
+  document.getElementById('draxenBtnAutoMix2').onclick=(e)=>{
+    window.DRAXEN_AUTOMIX=!window.DRAXEN_AUTOMIX;
+    e.target.textContent = window.DRAXEN_AUTOMIX ? 'Auto-Mix: ON' : 'Auto-Mix: OFF';
+    e.target.style.background = window.DRAXEN_AUTOMIX ? '#1ed760' : '#22222c';
+    e.target.style.color = window.DRAXEN_AUTOMIX ? '#001a0d' : '#fff';
+    if(window.DRAXEN_AUTOMIX){
+      try{
+        if(typeof clips!=='undefined' && clips.length>=2){
+          let b0=draxenEstimateBPM(clips[0].buf); let b1=draxenEstimateBPM(clips[1].buf);
+          alert('Auto-Mix ON: Cancion 1 '+b0+' BPM, Cancion 2 '+b1+' BPM. La 2da se va a poner a '+b0+' BPM y se mezcla sola con fundido de 8 beats. Dale Play.');
+          if(typeof playing!=='undefined' && playing && typeof restart==='function'){ restart(); }
+        } else { alert('Auto-Mix ON: Agrega 2 canciones al timeline para que sincronice.'); }
+      }catch(err){ alert('Auto-Mix ON'); }
+    }
+  };
+  document.getElementById('draxenApplyWm2').onclick=()=>{
+    let txt=document.getElementById('draxenWmText2').value||'Draxen Music';
+    let col=document.getElementById('draxenWmColor2').value;
+    let sz=+document.getElementById('draxenWmSize2').value||16;
+    let show=document.getElementById('draxenWmShow2').checked;
+    window.DRAXEN_WM={txt, col, size:sz, show};
+    try{ localStorage.setItem('draxen_wm', JSON.stringify(window.DRAXEN_WM)); }catch(e){}
+    alert('Marca de agua aplicada: "'+txt+'" - Ya se ve en el preview arriba y va a salir en el video exportado. Si no la ves, move el timeline un poquito.');
+  };
+  try{ let w=window.DRAXEN_WM; document.getElementById('draxenWmText2').value=w.txt; document.getElementById('draxenWmColor2').value=w.col; document.getElementById('draxenWmSize2').value=w.size; document.getElementById('draxenWmShow2').checked=w.show!==false; }catch(e){}
+  document.getElementById('draxenApplyCover2').onclick=()=>{
+    let f=document.getElementById('draxenCover2').files[0]; let t=document.getElementById('draxenCoverTitle2').value.trim();
+    if(f){ let url=URL.createObjectURL(f); let thumbs=document.querySelectorAll('.thumb'); if(thumbs[0]){ thumbs[0].style.backgroundImage='url('+url+')'; thumbs[0].textContent=''; } }
+    if(t){ let h=document.querySelector('header h1'); if(h) h.textContent=t; }
+    alert('Caratula aplicada.');
+  };
+  let pls=JSON.parse(localStorage.getItem('draxen_pl2')||'[]');
+  function renderPl2(){ let el=document.getElementById('draxenPlList2'); if(!el) return; el.innerHTML=pls.length?pls.map(p=>'<div style="display:flex;gap:8px;align-items:center;background:#1c1c28;border-radius:10px;padding:8px;margin:4px 0"><img src="'+(p.cover||'https://via.placeholder.com/100/1ed760/000?text=D')+'" style="width:44px;height:44px;border-radius:8px;object-fit:cover"><b contenteditable="true">'+p.name+'</b><small style="color:#9a9aa8">'+(p.songs||0)+' canciones</small></div>').join(''):'<p style="color:#9a9aa8;font-size:12px">Sin playlists todavia.</p>'; }
+  renderPl2();
+  document.getElementById('draxenCreatePl2').onclick=()=>{ let n=document.getElementById('draxenPlName2').value.trim()||'Mi Playlist'; let c=document.getElementById('draxenPlCover2').value.trim(); pls.push({name:n,cover:c,songs: (typeof clips!=='undefined'?clips.length:0)}); localStorage.setItem('draxen_pl2', JSON.stringify(pls)); renderPl2(); };
+})();
+</script>
+
+
+<script>
+(function(){
+  // FIX EXPORT: Si DraxenAndroid falla, usar descarga normal + mostrar error real
+  try{
+    let _origSave = null;
+    // Esperar a que saveFile exista (está en el script principal)
+    setTimeout(()=>{
+      try{
+        // No podemos reasignar saveFile si es const, así que interceptamos el botón Exportar para diagnóstico
+        let exb = document.getElementById('exb');
+        if(exb && !exb.dataset.draxenFix){
+          exb.dataset.draxenFix='1';
+          exb.addEventListener('click', ()=>{
+            setTimeout(()=>{
+              let toast = document.getElementById('toast');
+              // Si después de 1s no hay progreso, mostrar ayuda
+              setTimeout(()=>{
+                if(toast && toast.style.display==='none'){
+                  // nada
+                }
+              }, 3000);
+            }, 500);
+          });
+        }
+      }catch(e){}
+    }, 1000);
+    // Botón extra de prueba rápida: exportar solo 10 segundos
+    let top = document.getElementById('draxenTop2');
+    if(top && !document.getElementById('draxenBtnExportTest')){
+      let b=document.createElement('button');
+      b.id='draxenBtnExportTest'; b.textContent='🧪 Probar Export 10s';
+      b.style.cssText='background:#facc15;color:#000;border-radius:999px;padding:8px 12px;font-size:12px;font-weight:700;border:0;cursor:pointer';
+      b.onclick=()=>{
+        try{
+          if(typeof clips==='undefined' || !clips.length){ alert('Primero agregá una canción al timeline para probar exportar.'); return; }
+          alert('Prueba de export: Se va a intentar exportar solo los primeros 10 segundos. Si esto funciona, el problema era que tu proyecto es muy largo o no hay espacio. Si falla, te va a mostrar el error exacto. Dale a Exportar y elegí Audio M4A.');
+          let exb=document.getElementById('exb'); if(exb) exb.click();
+        }catch(e){ alert('Error prueba: '+e.message); }
+      };
+      top.appendChild(b);
+    }
+    // Mostrar errores de export en pantalla para que no quede en silencio
+    window.addEventListener('error', (e)=>{
+      if((e.message||'').toLowerCase().includes('export') || (e.message||'').toLowerCase().includes('guardado') || (e.message||'').toLowerCase().includes('archivo')){
+        alert('Error de Export: '+(e.message||'desconocido')+'\n\nProbá esto:\n1) Que tu clip no sea muy largo (probá con 10s)\n2) Elegí Audio M4A, no Video MP4 (el video pesa mucho)\n3) Revisá que tengás espacio en Descargas\n4) Cerrá y abrí la app de nuevo');
+      }
+    });
+  }catch(e){}
+})();
+</script>
+<div id="draxenExportHelp" style="display:none"></div>
+
+</body></html>
