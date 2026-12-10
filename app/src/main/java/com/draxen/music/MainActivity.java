@@ -1,140 +1,219 @@
 package com.draxen.music;
 
 import android.app.Activity;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.provider.MediaStore;
+import android.util.Base64;
+import android.view.View;
+import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.webkit.JavascriptInterface;
-import android.os.Environment;
+
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.io.OutputStream;
-import android.util.Base64;
 
+/**
+ * Draxen Music: carga app/src/main/assets/index.html en un WebView, sin internet.
+ * La app web esta en index.html; aqui solo vive lo nativo:
+ *  - selector de archivos (+ Cancion, + Sample, Importar)
+ *  - guardado en Descargas/Draxen
+ *  - pantalla completa y pantalla encendida
+ */
 public class MainActivity extends Activity {
-    private WebView webView;
-    private ValueCallback<Uri[]> filePathCallback;
-    private static final int FILE_CHOOSER_REQUEST = 1001;
-    private String currentFileName;
-    private FileOutputStream currentOut;
+    private static final int REQ_FILE = 1001;
+    private static final String HOST = "appassets.androidplatform.net";
+
+    private WebView web;
+    private ValueCallback<Uri[]> chooser;
+    private OutputStream out;
+    private Uri outUri;
+    private File outFile;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        webView = new WebView(this);
-        setContentView(webView);
-        WebSettings s = webView.getSettings();
+        web = new WebView(this);
+        setContentView(web);
+
+        WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
-        s.setAllowFileAccess(true);
-        s.setAllowContentAccess(true);
         s.setMediaPlaybackRequiresUserGesture(false);
-        webView.setWebViewClient(new WebViewClient());
-        webView.addJavascriptInterface(new DraxenBridge(), "DraxenAndroid");
-        webView.setWebChromeClient(new WebChromeClient() {
+        s.setAllowFileAccess(false);
+
+        // Sirve /assets como https://appassets.androidplatform.net/ (origen seguro: IndexedDB, WebCodecs, audio)
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                Uri u = request.getUrl();
+                if (!HOST.equals(u.getHost())) return null;
+                String path = u.getPath();
+                if (path == null || path.equals("/")) path = "/index.html";
+                try {
+                    InputStream is = getAssets().open(path.substring(1));
+                    return new WebResourceResponse(mime(path), "utf-8", is);
+                } catch (Exception e) {
+                    return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null,
+                            new ByteArrayInputStream(new byte[0]));
+                }
+            }
+        });
+
+        web.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onShowFileChooser(WebView w, ValueCallback<Uri[]> cb, FileChooserParams params) {
-                if (filePathCallback != null) filePathCallback.onReceiveValue(null);
-                filePathCallback = cb;
-                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                intent.addCategory(Intent.CATEGORY_OPENABLE); intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-                intent.setType("audio/*");
-                intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-                Intent chooser = Intent.createChooser(intent, "Elegir música");
-                startActivityForResult(chooser, FILE_CHOOSER_REQUEST);
+                if (chooser != null) chooser.onReceiveValue(null);
+                chooser = cb;
+                try {
+                    startActivityForResult(params.createIntent(), REQ_FILE);
+                } catch (Exception e) {
+                    chooser = null;
+                    return false;
+                }
                 return true;
             }
         });
-        webView.loadUrl("file:///android_asset/index.html");
+
+        web.addJavascriptInterface(new Bridge(), "DraxenAndroid");
+        web.loadUrl("https://" + HOST + "/index.html");
+    }
+
+    private static String mime(String path) {
+        if (path.endsWith(".html")) return "text/html";
+        if (path.endsWith(".js")) return "application/javascript";
+        if (path.endsWith(".css")) return "text/css";
+        if (path.endsWith(".json")) return "application/json";
+        if (path.endsWith(".png")) return "image/png";
+        if (path.endsWith(".svg")) return "image/svg+xml";
+        return "application/octet-stream";
     }
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == 2002) {
-            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
-                try {
-                    android.net.Uri uri = data.getData();
-                    getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                    java.io.InputStream is = getContentResolver().openInputStream(uri);
-                    java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
-                    byte[] buf = new byte[8192]; int n; while ((n = is.read(buf)) != -1) baos.write(buf, 0, n); is.close();
-                    String b64 = android.util.Base64.encodeToString(baos.toByteArray(), android.util.Base64.NO_WRAP);
-                    String name = uri.getLastPathSegment(); if (name != null && name.contains("/")) name = name.substring(name.lastIndexOf("/")+1);
-                    String js = "window.draxenLoadBase64('" + name.replace("'", "") + "','" + b64 + "')";
-                    webView.post(() -> webView.evaluateJavascript(js, null));
-                } catch (Exception e) { webView.post(() -> webView.evaluateJavascript("alert('Error leyendo: "+e.getMessage()+"')", null)); }
+        if (requestCode == REQ_FILE) {
+            if (chooser != null) {
+                chooser.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data));
+                chooser = null;
             }
             return;
         }
-        if (requestCode == FILE_CHOOSER_REQUEST) {
-            Uri[] results = null;
-            if (resultCode == RESULT_OK && data != null) {
-                if (data.getClipData() != null) {
-                    int n = data.getClipData().getItemCount();
-                    results = new Uri[n];
-                    for (int i = 0; i < n; i++) results[i] = data.getClipData().getItemAt(i).getUri();
-                } else if (data.getData() != null) {
-                    results = new Uri[]{data.getData()};
-                }
-            }
-            if (filePathCallback != null) {
-                filePathCallback.onReceiveValue(results);
-                filePathCallback = null;
-            }
-        }
+        super.onActivityResult(requestCode, resultCode, data);
     }
 
     @Override
     public void onBackPressed() {
-        if (webView.canGoBack()) webView.goBack();
-        else super.onBackPressed();
+        String js = "(function(){var m=document.querySelectorAll('.modal.open');"
+                + "if(m.length){m[m.length-1].classList.remove('open');return 1}return 0})()";
+        web.evaluateJavascript(js, value -> {
+            if (!"1".equals(value)) finish();
+        });
     }
 
-    public void pickNative() {
-        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("audio/*");
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-        startActivityForResult(Intent.createChooser(intent, "Elegir musica"), 2002);
-    }
-    public class DraxenBridge {
-        @android.webkit.JavascriptInterface
-        public void pickSong() { pickNative(); }
-    
+    /** Puente JS -> Android: en la web es window.DraxenAndroid. */
+    private class Bridge {
         @JavascriptInterface
-        public boolean begin(String name, String type) {
+        public boolean begin(String name, String mime) {
             try {
-                File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Draxen");
-                if (!dir.exists()) dir.mkdirs();
-                File f = new File(dir, name);
-                currentFileName = f.getAbsolutePath();
-                currentOut = new FileOutputStream(f);
-                return true;
-            } catch (Exception e) { return false; }
+                abort();
+                if (Build.VERSION.SDK_INT >= 29) {
+                    ContentValues v = new ContentValues();
+                    v.put(MediaStore.Downloads.DISPLAY_NAME, name);
+                    v.put(MediaStore.Downloads.MIME_TYPE, mime);
+                    v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Draxen");
+                    v.put(MediaStore.Downloads.IS_PENDING, 1);
+                    ContentResolver cr = getContentResolver();
+                    outUri = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                    if (outUri == null) return false;
+                    out = cr.openOutputStream(outUri);
+                } else {
+                    File dir = new File(Environment.getExternalStoragePublicDirectory(
+                            Environment.DIRECTORY_DOWNLOADS), "Draxen");
+                    if (!dir.exists()) dir.mkdirs();
+                    outFile = new File(dir, name);
+                    out = new FileOutputStream(outFile);
+                }
+                return out != null;
+            } catch (Exception e) {
+                return false;
+            }
         }
+
         @JavascriptInterface
         public boolean write(String base64) {
             try {
-                if (currentOut == null) return false;
-                byte[] b = Base64.decode(base64, Base64.DEFAULT);
-                currentOut.write(b);
+                out.write(Base64.decode(base64, Base64.DEFAULT));
                 return true;
-            } catch (Exception e) { return false; }
+            } catch (Exception e) {
+                return false;
+            }
         }
+
         @JavascriptInterface
         public void end() {
-            try { if (currentOut != null) { currentOut.close(); currentOut = null; } } catch (Exception e) {}
+            try {
+                if (out != null) out.close();
+                if (outUri != null) {
+                    ContentValues v = new ContentValues();
+                    v.put(MediaStore.Downloads.IS_PENDING, 0);
+                    getContentResolver().update(outUri, v, null, null);
+                }
+            } catch (Exception e) {
+                // ignorar
+            }
+            out = null;
+            outUri = null;
+            outFile = null;
         }
+
         @JavascriptInterface
         public void abort() {
-            try { if (currentOut != null) { currentOut.close(); currentOut = null; } if (currentFileName != null) new File(currentFileName).delete(); } catch (Exception e) {}
+            try {
+                if (out != null) out.close();
+                if (outUri != null) getContentResolver().delete(outUri, null, null);
+                if (outFile != null) outFile.delete();
+            } catch (Exception e) {
+                // ignorar
+            }
+            out = null;
+            outUri = null;
+            outFile = null;
+        }
+
+        @JavascriptInterface
+        public void keepAwake(final boolean on) {
+            runOnUiThread(() -> web.setKeepScreenOn(on));
+        }
+
+        @JavascriptInterface
+        public void fullscreen(final boolean on) {
+            runOnUiThread(() -> {
+                View d = getWindow().getDecorView();
+                if (on) {
+                    d.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                            | View.SYSTEM_UI_FLAG_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+                } else {
+                    d.setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
+                }
+            });
         }
     }
 }
