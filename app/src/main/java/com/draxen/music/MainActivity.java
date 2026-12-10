@@ -14,7 +14,7 @@ import android.os.Environment;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
-import java.util.Base64;
+import android.util.Base64;
 
 public class MainActivity extends Activity {
     private WebView webView;
