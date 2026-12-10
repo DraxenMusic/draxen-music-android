@@ -57,6 +57,22 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == 2002) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                try {
+                    android.net.Uri uri = data.getData();
+                    getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    java.io.InputStream is = getContentResolver().openInputStream(uri);
+                    java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+                    byte[] buf = new byte[8192]; int n; while ((n = is.read(buf)) != -1) baos.write(buf, 0, n); is.close();
+                    String b64 = android.util.Base64.encodeToString(baos.toByteArray(), android.util.Base64.NO_WRAP);
+                    String name = uri.getLastPathSegment(); if (name != null && name.contains("/")) name = name.substring(name.lastIndexOf("/")+1);
+                    String js = "window.draxenLoadBase64('" + name.replace("'", "") + "','" + b64 + "')";
+                    webView.post(() -> webView.evaluateJavascript(js, null));
+                } catch (Exception e) { webView.post(() -> webView.evaluateJavascript("alert('Error leyendo: "+e.getMessage()+"')", null)); }
+            }
+            return;
+        }
         if (requestCode == FILE_CHOOSER_REQUEST) {
             Uri[] results = null;
             if (resultCode == RESULT_OK && data != null) {
@@ -81,7 +97,17 @@ public class MainActivity extends Activity {
         else super.onBackPressed();
     }
 
+    public void pickNative() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("audio/*");
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(Intent.createChooser(intent, "Elegir musica"), 2002);
+    }
     public class DraxenBridge {
+        @android.webkit.JavascriptInterface
+        public void pickSong() { pickNative(); }
+    
         @JavascriptInterface
         public boolean begin(String name, String type) {
             try {

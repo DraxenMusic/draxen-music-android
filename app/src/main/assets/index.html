@@ -459,4 +459,22 @@ renderSty();renderLay();renderTL();renderPanel();loop();
 </script>
 <div id="draxenExportHelp" style="display:none"></div>
 
+<script>
+window.draxenLoadBase64 = async function(name, b64){
+  try{
+    alert('Llego: '+name);
+    let bin = atob(b64); let bytes = new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
+    let blob = new Blob([bytes], {type:'audio/mpeg'});
+    let file = new File([blob], name, {type:'audio/mpeg'});
+    // Reusar la misma logica de cargar que ya tiene el editor: crear un input temporal
+    let dt = new DataTransfer(); dt.items.add(file);
+    let fa = document.getElementById('fa'); fa.files = dt.files; fa.dispatchEvent(new Event('change', {bubbles:true}));
+  }catch(e){ alert('Error cargando nativo: '+e.message); }
+};
+// Si existe puente nativo, el boton + Cancion usa el nativo
+setTimeout(()=>{
+  let labels = document.querySelectorAll('label.pill');
+  labels.forEach(l=>{ if(l.textContent.includes('Cancion')){ l.onclick=(e)=>{ if(window.DraxenAndroid && window.DraxenAndroid.pickSong){ e.preventDefault(); window.DraxenAndroid.pickSong(); } }; } });
+}, 1500);
+</script>
 </body></html>
