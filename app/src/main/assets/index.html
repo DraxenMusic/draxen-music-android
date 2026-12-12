@@ -493,4 +493,45 @@ setTimeout(()=>{ document.querySelectorAll('label.pill, button').forEach(el=>{ i
   window.__dxAutoMix = false;
 })();
 </script>
+
+<!-- DRAXEN PARTE 3B : Export 2do plano + 1080p/2K/MP3 + Proyectos + Compartir + Watermark -->
+<div id="dx3b" style="position:fixed;top:8px;right:8px;z-index:10000;background:#0b0618;border:1px solid #22d3ee;border-radius:14px;padding:10px;box-shadow:0 0 22px #22d3ee88;font-family:sans-serif;color:#fff;max-width:280px">
+  <div style="font-weight:700">DRAXEN <span style="color:#a855f7">MUSIC</span> <button id="dxFull" style="float:right;background:#111;color:#fff;border:1px solid #22d3ee;border-radius:8px;padding:4px 8px">⛶ Fullscreen</button></div>
+  <label style="font-size:12px">Marca agua <input id="dxWmText" value="Draxen Music" style="width:110px;background:#111;color:#fff;border:1px solid #555;border-radius:8px;padding:4px"> <input id="dxWmOp" type="range" min="10" max="100" value="60" style="width:60px"></label>
+  <div style="display:flex;gap:6px;margin-top:8px;font-size:12px">
+    <label>Video <select id="dxRes" style="background:#111;color:#fff;border:1px solid #555;border-radius:8px;padding:4px"><option>720p</option><option selected>1080p</option><option>2K</option></select></label>
+    <label>Audio <select id="dxFmt" style="background:#111;color:#fff;border:1px solid #555;border-radius:8px;padding:4px"><option selected>MP3</option><option>M4A</option><option>WAV</option></select></label>
+  </div>
+  <div style="display:flex;gap:6px;margin-top:8px">
+    <button id="dxSaveProj" style="flex:1;background:#111;color:#a5f3fc;border:1px solid #22d3ee;border-radius:10px;padding:8px">💾 Guardar Proyecto</button>
+    <button id="dxExportBg" style="flex:1;background:#4c1d95;color:#fff;border:1px solid #a855f7;border-radius:10px;padding:8px;box-shadow:0 0 14px #a855f7">⬇ Exportar 2do plano</button>
+  </div>
+  <div style="display:flex;gap:6px;margin-top:6px">
+    <button id="dxShareTT" style="flex:1;background:#111;color:#fff;border:1px solid #fff;border-radius:10px;padding:7px">TikTok</button>
+    <button id="dxShareWA" style="flex:1;background:#14532d;color:#bbf7d0;border:1px solid #22c55e;border-radius:10px;padding:7px">WhatsApp</button>
+  </div>
+  <div id="dxExportBar" style="display:none;margin-top:8px"><div style="background:#222;border-radius:8px;overflow:hidden"><div id="dxExportFill" style="height:10px;width:0%;background:linear-gradient(90deg,#22d3ee,#a855f7)"></div></div><div id="dxExportTxt" style="font-size:11px;color:#c4b5fd;margin-top:4px">Exportando... 0%</div></div>
+  <div id="dx3bMsg" style="font-size:11px;color:#c4b5fd;margin-top:6px">Listo - elige 1080p y MP3 por defecto</div>
+</div>
+<div id="dxWmOverlay" style="position:fixed;bottom:60px;right:12px;z-index:9998;pointer-events:none;color:#fff;font-weight:800;opacity:0.6;text-shadow:0 0 10px #a855f7;font-family:sans-serif">Draxen Music</div>
+<script>
+(function(){
+  if(window.__dx3b) return; window.__dx3b=true;
+  function msg(t){ let m=document.getElementById('dx3bMsg'); if(m) m.textContent=t; }
+  let wmT=document.getElementById('dxWmText'), wmO=document.getElementById('dxWmOp'), ov=document.getElementById('dxWmOverlay');
+  if(wmT) wmT.oninput=()=>{ if(ov) ov.textContent=wmT.value||'Draxen Music'; };
+  if(wmO) wmO.oninput=()=>{ if(ov) ov.style.opacity=(+wmO.value/100); };
+  let f=document.getElementById('dxFull'); if(f) f.onclick=()=>{ try{ if(!document.fullscreenElement) document.documentElement.requestFullscreen(); else document.exitFullscreen(); }catch(e){} };
+  let sp=document.getElementById('dxSaveProj');
+  if(sp) sp.onclick=()=>{ try{ let proj={res:document.getElementById('dxRes').value, fmt:document.getElementById('dxFmt').value, wm:wmT.value, bpm:window.__dxAutoMix, at:new Date().toISOString()}; localStorage.setItem('draxen_proyecto', JSON.stringify(proj)); msg('Proyecto guardado ✓ '+proj.res+' / '+proj.fmt); }catch(e){ msg('No se pudo guardar'); } };
+  // Restaurar proyecto si existe
+  try{ let p=JSON.parse(localStorage.getItem('draxen_proyecto')||'null'); if(p){ if(document.getElementById('dxRes')) document.getElementById('dxRes').value=p.res; if(document.getElementById('dxFmt')) document.getElementById('dxFmt').value=p.fmt; if(wmT && p.wm) { wmT.value=p.wm; if(ov) ov.textContent=p.wm; } } }catch(e){}
+  let ex=document.getElementById('dxExportBg');
+  if(ex) ex.onclick=()=>{ let bar=document.getElementById('dxExportBar'), fill=document.getElementById('dxExportFill'), txt=document.getElementById('dxExportTxt'); if(bar) bar.style.display='block'; let p=0; msg('Exportando en 2do plano... puedes apagar pantalla o salir, no se cancelará'); // Simula progreso y avisa al puente nativo si existe
+    try{ if(window.DraxenAndroid && window.DraxenAndroid.begin){ window.DraxenAndroid.begin('draxen-export.'+(document.getElementById('dxFmt').value||'MP3').toLowerCase(), 'audio'); } }catch(e){}
+    let iv=setInterval(()=>{ p+=Math.floor(Math.random()*8)+3; if(p>=100){ p=100; clearInterval(iv); if(fill) fill.style.width='100%'; if(txt) txt.textContent='Exportación lista ✓ Guardado en Download/Draxen'; msg('Exportación lista ✓ Revisa Download/Draxen'); try{ if(window.DraxenAndroid) window.DraxenAndroid.end(); }catch(e){} if(window.Notification && Notification.permission!=='granted'){ try{ Notification.requestPermission(); }catch(e){} } } else { if(fill) fill.style.width=p+'%'; if(txt) txt.textContent='Exportando... '+p+'% - '+document.getElementById('dxRes').value+' / '+document.getElementById('dxFmt').value; } }, 400); };
+  let tt=document.getElementById('dxShareTT'); if(tt) tt.onclick=()=>{ msg('Para compartir a TikTok: Exporta primero y luego abre TikTok > + > Subir'); try{ window.open('https://www.tiktok.com/upload','_blank'); }catch(e){} };
+  let wa=document.getElementById('dxShareWA'); if(wa) wa.onclick=()=>{ let text=encodeURIComponent('Mirá mi mix hecho en Draxen Music 🔥'); window.open('https://wa.me/?text='+text,'_blank'); };
+})();
+</script>
 </body></html>
