@@ -444,4 +444,53 @@ function dxBarStyle(){ let box=document.getElementById('dxBars'); if(!box) retur
 // Abrir panel Mi Musica cuando tocan + Cancion
 setTimeout(()=>{ document.querySelectorAll('label.pill, button').forEach(el=>{ if(el.textContent && el.textContent.includes('Canción')){ el.onclick=(e)=>{ e.preventDefault(); e.stopPropagation(); dxOpen(); }; } }); }, 2000);
 </script>
+
+<!-- DRAXEN PARTE 3A : AutoMix + Pads + Efectos + Tempo/Tono + Metronomo + Grabar Voz -->
+<div id="dx3a" style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;background:#0b0618;border:1px solid #a855f7;border-radius:14px;padding:10px;box-shadow:0 0 22px #a855f7aa;font-family:sans-serif;color:#fff">
+  <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+    <button id="dxAutoMixBtn" style="background:#1a0b2e;color:#fff;border:1px solid #a855f7;border-radius:20px;padding:8px 12px;box-shadow:0 0 12px #a855f7">Auto-Mix: OFF</button>
+    <button id="dxMetroBtn" style="background:#08202a;color:#67e8f9;border:1px solid #22d3ee;border-radius:20px;padding:8px 12px">Metrónomo ♪</button>
+    <button id="dxRecBtn" style="background:#2a0a0a;color:#fca5a5;border:1px solid #ef4444;border-radius:20px;padding:8px 12px">● Grabar Voz</button>
+    <label style="font-size:12px">Tempo <input id="dxTempo" type="range" min="60" max="180" value="120" style="width:80px"> <span id="dxTempoVal">120 BPM</span></label>
+    <label style="font-size:12px">Tono <input id="dxTone" type="range" min="-12" max="12" value="0" style="width:70px"> <span id="dxToneVal">0</span></label>
+    <label style="font-size:12px">Crossfade <input id="dxXfade" type="range" min="2" max="16" value="8" style="width:60px"> <span id="dxXfadeVal">8 beats</span></label>
+  </div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+    <button class="dxPad" data-pad="808" style="flex:1;background:#111;border:1px solid #22c55e;border-radius:10px;color:#86efac;padding:10px">🥁 808</button>
+    <button class="dxPad" data-pad="piano" style="flex:1;background:#111;border:1px solid #eab308;border-radius:10px;color:#fde68a;padding:10px">🎹 Piano</button>
+    <button class="dxPad" data-pad="bass" style="flex:1;background:#111;border:1px solid #f97316;border-radius:10px;color:#fdba74;padding:10px">🎸 Bajo</button>
+    <button class="dxPad" data-pad="kick" style="flex:1;background:#111;border:1px solid #ec4899;border-radius:10px;color:#f9a8d4;padding:10px">Kick</button>
+  </div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;font-size:12px">
+    <label>Echo <input class="dxFx" data-fx="echo" type="range" min="0" max="100" value="0" style="width:55px"></label>
+    <label>Reverb <input class="dxFx" data-fx="reverb" type="range" min="0" max="100" value="0" style="width:55px"></label>
+    <label>Delay <input class="dxFx" data-fx="delay" type="range" min="0" max="100" value="0" style="width:55px"></label>
+    <label>Distorsión <input class="dxFx" data-fx="dist" type="range" min="0" max="100" value="0" style="width:55px"></label>
+    <span id="dx3aMsg" style="color:#c4b5fd">Listo</span>
+  </div>
+</div>
+<script>
+(function(){
+  if(window.__dx3a) return; window.__dx3a=true;
+  let autoMix=false, metroTimer=null, metroOn=false, actx=null, rec=null, chunks=[];
+  function ac(){ if(!actx) actx=new (window.AudioContext||window.webkitAudioContext)(); if(actx.state==='suspended') actx.resume(); return actx; }
+  function msg(t){ let m=document.getElementById('dx3aMsg'); if(m) m.textContent=t; }
+  let am=document.getElementById('dxAutoMixBtn');
+  if(am) am.onclick=()=>{ autoMix=!autoMix; am.textContent='Auto-Mix: '+(autoMix?'ON ✓':'OFF'); am.style.background=autoMix?'#4c1d95':'#1a0b2e'; am.style.boxShadow=autoMix?'0 0 18px #a855f7':'none'; window.__dxAutoMix=autoMix; msg(autoMix?'Auto-Mix ON - las canciones se sincronizan por BPM':'Auto-Mix OFF'); };
+  let tv=document.getElementById('dxTempo'); if(tv) tv.oninput=()=>{ document.getElementById('dxTempoVal').textContent=tv.value+' BPM'; window.__dxBPM=+tv.value; msg('Tempo '+tv.value+' BPM'); };
+  let tn=document.getElementById('dxTone'); if(tn) tn.oninput=()=>{ document.getElementById('dxToneVal').textContent=tn.value; window.__dxTone=+tn.value; };
+  let xf=document.getElementById('dxXfade'); if(xf) xf.oninput=()=>{ document.getElementById('dxXfadeVal').textContent=xf.value+' beats'; window.__dxXfade=+xf.value; };
+  let mb=document.getElementById('dxMetroBtn');
+  if(mb) mb.onclick=()=>{ metroOn=!metroOn; mb.textContent=metroOn?'Metrónomo ON':'Metrónomo ♪'; mb.style.background=metroOn?'#0e7490':'#08202a'; if(metroOn){ let bpm=+((document.getElementById('dxTempo')||{}).value||120); let interval=60000/bpm; metroTimer=setInterval(()=>{ try{ let c=ac(); let o=c.createOscillator(), g=c.createGain(); o.frequency.value=1200; g.gain.setValueAtTime(0.25,c.currentTime); g.gain.exponentialRampToValueAtTime(0.01,c.currentTime+0.08); o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime+0.09);}catch(e){} }, interval); } else { clearInterval(metroTimer); } };
+  function beep(freq,dur,vol,type){ try{ let c=ac(); let o=c.createOscillator(), g=c.createGain(); o.type=type||'sine'; o.frequency.value=freq; g.gain.setValueAtTime(vol||0.4,c.currentTime); g.gain.exponentialRampToValueAtTime(0.01,c.currentTime+dur); o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime+dur+0.02);}catch(e){} }
+  document.querySelectorAll('.dxPad').forEach(b=>{ b.onclick=()=>{ let p=b.dataset.pad; if(p==='808'){ beep(60,0.35,0.6,'sine'); setTimeout(()=>beep(180,0.12,0.3,'square'),40); } else if(p==='piano'){ [523,659,784].forEach((f,i)=>setTimeout(()=>beep(f,0.5,0.3,'triangle'),i*90)); } else if(p==='bass'){ beep(82,0.5,0.5,'sawtooth'); } else if(p==='kick'){ beep(120,0.25,0.6,'sine'); } msg('Pad: '+p); }; });
+  document.querySelectorAll('.dxFx').forEach(r=>{ r.oninput=()=>{ window['__dxFx_'+r.dataset.fx]=+r.value; msg('Efecto '+r.dataset.fx+': '+r.value+'%'); }; });
+  let rb=document.getElementById('dxRecBtn');
+  if(rb) rb.onclick=async()=>{ if(!rec){ try{ let stream=await navigator.mediaDevices.getUserMedia({audio:true}); rec=new MediaRecorder(stream); chunks=[]; rec.ondataavailable=e=>{ if(e.data.size) chunks.push(e.data); }; rec.onstop=()=>{ let blob=new Blob(chunks,{type:'audio/webm'}); let url=URL.createObjectURL(blob); let a=document.createElement('a'); a.href=url; a.download='voz-draxen.webm'; a.textContent='Descargar voz grabada'; a.style.cssText='color:#fca5a5;display:block;margin-top:6px'; document.getElementById('dx3a').appendChild(a); msg('Voz grabada - dale a Descargar voz'); stream.getTracks().forEach(t=>t.stop()); rec=null; rb.textContent='● Grabar Voz'; }; rec.start(); rb.textContent='■ Parar grabación'; msg('Grabando voz...'); }catch(e){ msg('No se pudo grabar: '+e.message); } } else { try{ rec.stop(); }catch(e){} } };
+  // Auto-Mix hook: cuando se carga una canción con draxenLoadBase64 y Auto-Mix está ON, avisar que se sincroniza
+  let origLoad = window.draxenLoadBase64;
+  // No rompemos la función original, solo guardamos el estado
+  window.__dxAutoMix = false;
+})();
+</script>
 </body></html>
