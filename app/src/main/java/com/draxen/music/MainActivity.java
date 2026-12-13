@@ -1,272 +1,452 @@
 package com.draxen.music;
 
 import android.app.Activity;
+import android.content.ContentResolver;
+import android.content.ContentUris;
+import android.content.ContentValues;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.media.MediaCodec;
+import android.media.MediaExtractor;
+import android.media.MediaFormat;
+import android.media.MediaMuxer;
+import android.app.NotificationManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.provider.MediaStore;
+import android.provider.OpenableColumns;
+import android.util.Size;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import android.util.Base64;
+import android.view.View;
+import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.webkit.JavascriptInterface;
-import android.os.Environment;
-import android.database.Cursor;
-import android.provider.MediaStore;
-import android.media.MediaExtractor;
-import android.media.MediaFormat;
-import android.media.MediaCodec;
-import android.media.MediaMuxer;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.nio.ByteBuffer;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.io.ByteArrayOutputStream;
-import android.util.Base64;
-import org.json.JSONArray;
-import org.json.JSONObject;
 
+/**
+ * Draxen Music: carga app/src/main/assets/index.html en un WebView, sin internet.
+ * La app web esta en index.html; aqui solo vive lo nativo:
+ *  - selector de archivos (+ Cancion, + Sample, Importar)
+ *  - guardado en Descargas/Draxen
+ *  - pantalla completa y pantalla encendida
+ */
 public class MainActivity extends Activity {
-    private WebView webView;
-    private ValueCallback<Uri[]> filePathCallback;
-    private static final int FILE_CHOOSER_REQUEST = 1001;
-    private static final int NATIVE_PICK = 2002;
-    private static final int PICK_VIDEO_EXTRACT = 2003;
-    private String currentFileName;
-    private FileOutputStream currentOut;
+    private static final int REQ_FILE = 1001;
+    private static final int REQ_SONG = 2002;
+    private static final int REQ_VIDEO = 3003;
+    private static final int REQ_PERM = 7;
+    private static final String HOST = "appassets.androidplatform.net";
+
+    private WebView web;
+    private ValueCallback<Uri[]> chooser;
+    private OutputStream out;
+    private Uri outUri;
+    private File outFile;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        webView = new WebView(this);
-        setContentView(webView);
-        WebSettings s = webView.getSettings();
+        web = new WebView(this);
+        setContentView(web);
+
+        WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
-        s.setAllowFileAccess(true);
-        s.setAllowContentAccess(true);
         s.setMediaPlaybackRequiresUserGesture(false);
-        webView.setWebViewClient(new WebViewClient());
-        webView.addJavascriptInterface(new DraxenBridge(), "DraxenAndroid");
-        webView.setWebChromeClient(new WebChromeClient() {
+        s.setAllowFileAccess(false);
+
+        // Sirve /assets como https://appassets.androidplatform.net/ (origen seguro: IndexedDB, WebCodecs, audio)
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                Uri u = request.getUrl();
+                if (!HOST.equals(u.getHost())) return null;
+                String path = u.getPath();
+                if (path == null || path.equals("/")) path = "/index.html";
+                if (path.startsWith("/media/") || path.startsWith("/cover/") || path.startsWith("/cache/")) return serveNative(path);
+                try {
+                    InputStream is = getAssets().open(path.substring(1));
+                    return new WebResourceResponse(mime(path), "utf-8", is);
+                } catch (Exception e) {
+                    return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null,
+                            new ByteArrayInputStream(new byte[0]));
+                }
+            }
+        });
+
+        web.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onShowFileChooser(WebView w, ValueCallback<Uri[]> cb, FileChooserParams params) {
-                if (filePathCallback != null) filePathCallback.onReceiveValue(null);
-                filePathCallback = cb;
-                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                intent.addCategory(Intent.CATEGORY_OPENABLE);
-                intent.setType("audio/*");
-                intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-                startActivityForResult(Intent.createChooser(intent, "Elegir musica"), FILE_CHOOSER_REQUEST);
+                if (chooser != null) chooser.onReceiveValue(null);
+                chooser = cb;
+                try {
+                    startActivityForResult(params.createIntent(), REQ_FILE);
+                } catch (Exception e) {
+                    chooser = null;
+                    return false;
+                }
                 return true;
             }
         });
-        webView.loadUrl("file:///android_asset/index.html");
+
+        web.addJavascriptInterface(new Bridge(), "DraxenAndroid");
+        askPerms();
+        web.loadUrl("https://" + HOST + "/index.html");
     }
 
-    public void pickNative() {
-        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("audio/*");
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-        startActivityForResult(Intent.createChooser(intent, "Elegir musica"), NATIVE_PICK);
-    }
-    public void pickVideoForExtract() {
-        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("video/*");
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-        startActivityForResult(Intent.createChooser(intent, "Elegir video para extraer audio"), PICK_VIDEO_EXTRACT);
+    private WebResourceResponse notFound() {
+        return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, new ByteArrayInputStream(new byte[0]));
     }
 
-    private void sendToJs(String js){
-        if(webView!=null) webView.post(() -> webView.evaluateJavascript(js, null));
-    }
-    private String readUriToBase64(Uri uri) throws Exception {
-        try { getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch(Exception e){}
-        InputStream is = getContentResolver().openInputStream(uri);
-        ByteArrayOutputStream baos = new ByteArrayOutputStream();
-        byte[] buf = new byte[8192]; int n; while((n=is.read(buf))!=-1) baos.write(buf,0,n); is.close();
-        return Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
-    }
-    private String safeName(String name){
-        if(name==null) return "audio.mp3";
-        if(name.contains("/")) name=name.substring(name.lastIndexOf("/")+1);
-        return name.replace("'","").replace("\"","").replace("\n","").replace("\r","");
-    }
-    // Extrae pista de audio de un video y la guarda como .m4a en Download/Draxen/Samples
-    private File extractAudioToSample(Uri videoUri, String baseName) throws Exception {
-        File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Draxen/Samples");
-        if(!dir.exists()) dir.mkdirs();
-        String outName = baseName.replaceAll("[^a-zA-Z0-9-_ ]","").trim();
-        if(outName.isEmpty()) outName="sample";
-        File out = new File(dir, outName + ".m4a");
-        MediaExtractor ex = new MediaExtractor();
-        ex.setDataSource(this, videoUri, null);
-        int track=-1; MediaFormat fmt=null;
-        for(int i=0;i<ex.getTrackCount();i++){ MediaFormat f=ex.getTrackFormat(i); String mime=f.getString(MediaFormat.KEY_MIME); if(mime!=null && mime.startsWith("audio/")){ track=i; fmt=f; break; } }
-        if(track<0) throw new Exception("Este video no tiene audio");
-        ex.selectTrack(track);
-        MediaMuxer muxer = new MediaMuxer(out.getAbsolutePath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
-        int outTrack = muxer.addTrack(fmt);
-        muxer.start();
-        java.nio.ByteBuffer buffer = java.nio.ByteBuffer.allocate(1024*256);
-        MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
-        while(true){
-            int sz = ex.readSampleData(buffer, 0);
-            if(sz<0) break;
-            info.offset=0; info.size=sz; info.presentationTimeUs=ex.getSampleTime(); info.flags=ex.getSampleFlags();
-            muxer.writeSampleData(outTrack, buffer, info);
-            ex.advance();
+    /** /media/<id> = cancion del telefono, /cover/<albumId> = portada, /cache/<archivo> = audio extraido. */
+    private WebResourceResponse serveNative(String path) {
+        try {
+            if (path.startsWith("/media/")) {
+                long id = Long.parseLong(path.substring(7));
+                Uri mu = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id);
+                return new WebResourceResponse("audio/mpeg", null, getContentResolver().openInputStream(mu));
+            }
+            if (path.startsWith("/cover/")) {
+                long id = Long.parseLong(path.substring(7));
+                Uri au = ContentUris.withAppendedId(MediaStore.Audio.Albums.EXTERNAL_CONTENT_URI, id);
+                Bitmap bm = getContentResolver().loadThumbnail(au, new Size(160, 160), null);
+                ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                bm.compress(Bitmap.CompressFormat.JPEG, 82, bo);
+                return new WebResourceResponse("image/jpeg", null, new ByteArrayInputStream(bo.toByteArray()));
+            }
+            String n = new File(path.substring(7)).getName();
+            return new WebResourceResponse("audio/mp4", null, new FileInputStream(new File(getCacheDir(), n)));
+        } catch (Exception e) {
+            return notFound();
         }
-        muxer.stop(); muxer.release(); ex.release();
-        return out;
+    }
+
+    private void askPerms() {
+        java.util.ArrayList<String> need = new java.util.ArrayList<>();
+        String[] want = Build.VERSION.SDK_INT >= 33
+                ? new String[]{"android.permission.READ_MEDIA_AUDIO", "android.permission.READ_MEDIA_VIDEO", "android.permission.POST_NOTIFICATIONS"}
+                : new String[]{"android.permission.READ_EXTERNAL_STORAGE"};
+        for (String p : want) {
+            if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) need.add(p);
+        }
+        if (!need.isEmpty()) requestPermissions(need.toArray(new String[0]), REQ_PERM);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_PERM) {
+            web.post(() -> web.evaluateJavascript("window.draxenPerms&&window.draxenPerms()", null));
+        }
+    }
+
+    private String displayName(Uri uri) {
+        String n = null;
+        try (Cursor c = getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (c != null && c.moveToFirst()) n = c.getString(0);
+        } catch (Exception e) {
+            // ignorar
+        }
+        if (n == null) {
+            n = uri.getLastPathSegment();
+            if (n == null) n = "audio";
+            int i = n.lastIndexOf('/');
+            if (i >= 0) n = n.substring(i + 1);
+        }
+        int d = n.lastIndexOf('.');
+        return d > 0 ? n.substring(0, d) : n;
+    }
+
+    private void callJs(final String js) {
+        runOnUiThread(() -> web.evaluateJavascript(js, null));
+    }
+
+    /** Saca la pista de audio de un video (sin recodificar) y la guarda como .m4a en la cache. */
+    private void extractAudio(final Uri uri) {
+        new Thread(() -> {
+            MediaExtractor ex = new MediaExtractor();
+            File f = null;
+            String err = null;
+            try {
+                ex.setDataSource(MainActivity.this, uri, null);
+                int tr = -1;
+                for (int i = 0; i < ex.getTrackCount(); i++) {
+                    String m = ex.getTrackFormat(i).getString(MediaFormat.KEY_MIME);
+                    if (m != null && m.startsWith("audio/")) {
+                        tr = i;
+                        break;
+                    }
+                }
+                if (tr < 0) throw new Exception("El video no tiene audio");
+                ex.selectTrack(tr);
+                f = new File(getCacheDir(), "ext_" + System.currentTimeMillis() + ".m4a");
+                MediaMuxer mx = new MediaMuxer(f.getAbsolutePath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+                int t = mx.addTrack(ex.getTrackFormat(tr));
+                mx.start();
+                ByteBuffer buf = ByteBuffer.allocate(1 << 20);
+                MediaCodec.BufferInfo bi = new MediaCodec.BufferInfo();
+                while (true) {
+                    int n = ex.readSampleData(buf, 0);
+                    if (n < 0) break;
+                    bi.offset = 0;
+                    bi.size = n;
+                    bi.presentationTimeUs = ex.getSampleTime();
+                    bi.flags = ex.getSampleFlags();
+                    mx.writeSampleData(t, buf, bi);
+                    ex.advance();
+                }
+                mx.stop();
+                mx.release();
+            } catch (Exception e) {
+                err = e.getMessage() == null ? "formato de audio no compatible" : e.getMessage();
+                f = null;
+            } finally {
+                ex.release();
+            }
+            if (f != null) {
+                callJs("window.draxenExtracted(true," + JSONObject.quote(f.getName()) + "," + JSONObject.quote(displayName(uri)) + ")");
+            } else {
+                callJs("window.draxenExtracted(false," + JSONObject.quote(err) + ",'')");
+            }
+        }).start();
+    }
+
+    /** Compatibilidad: lee una cancion y la manda a window.draxenLoadBase64(nombre, base64). */
+    private void sendSongBase64(final Uri uri) {
+        new Thread(() -> {
+            try {
+                InputStream is = getContentResolver().openInputStream(uri);
+                ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                byte[] b = new byte[8192];
+                int n;
+                while ((n = is.read(b)) != -1) bo.write(b, 0, n);
+                is.close();
+                String b64 = Base64.encodeToString(bo.toByteArray(), Base64.NO_WRAP);
+                callJs("window.draxenLoadBase64(" + JSONObject.quote(displayName(uri)) + "," + JSONObject.quote(b64) + ")");
+            } catch (Exception e) {
+                callJs("alert(" + JSONObject.quote("Error leyendo: " + e.getMessage()) + ")");
+            }
+        }).start();
+    }
+
+    private void pick(String type, int req) {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType(type);
+        startActivityForResult(i, req);
+    }
+
+    private static String mime(String path) {
+        if (path.endsWith(".html")) return "text/html";
+        if (path.endsWith(".js")) return "application/javascript";
+        if (path.endsWith(".css")) return "text/css";
+        if (path.endsWith(".json")) return "application/json";
+        if (path.endsWith(".png")) return "image/png";
+        if (path.endsWith(".svg")) return "image/svg+xml";
+        return "application/octet-stream";
     }
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if ((requestCode == REQ_SONG || requestCode == REQ_VIDEO) && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            if (requestCode == REQ_VIDEO) extractAudio(data.getData());
+            else sendSongBase64(data.getData());
+            return;
+        }
+        if (requestCode == REQ_FILE) {
+            if (chooser != null) {
+                chooser.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data));
+                chooser = null;
+            }
+            return;
+        }
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == NATIVE_PICK) {
-            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
-                try {
-                    Uri uri = data.getData();
-                    String b64 = readUriToBase64(uri);
-                    String name = safeName(uri.getLastPathSegment());
-                    sendToJs("window.draxenLoadBase64('"+name+"','"+b64+"')");
-                } catch (Exception e) { sendToJs("alert('Error leyendo: "+e.getMessage().replace("'","")+"')"); }
-            }
-            return;
-        }
-        if (requestCode == PICK_VIDEO_EXTRACT) {
-            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
-                try {
-                    Uri uri = data.getData();
-                    String base = safeName(uri.getLastPathSegment());
-                    File out = extractAudioToSample(uri, base);
-                    // Leer el sample y mandarlo al JS para que elija: timeline o solo guardar
-                    FileInputStream fis = new FileInputStream(out);
-                    ByteArrayOutputStream baos = new ByteArrayOutputStream();
-                    byte[] buf=new byte[8192]; int n; while((n=fis.read(buf))!=-1) baos.write(buf,0,n); fis.close();
-                    String b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
-                    String js = "window.draxenOnAudioExtracted && window.draxenOnAudioExtracted('"+safeName(out.getName())+"','"+b64+"','"+out.getAbsolutePath().replace("'","")+"')";
-                    sendToJs(js);
-                } catch (Exception e) { sendToJs("alert('No se pudo extraer audio: "+e.getMessage().replace("'","")+"')"); }
-            }
-            return;
-        }
-        if (requestCode == FILE_CHOOSER_REQUEST) {
-            Uri[] results = null;
-            if (resultCode == RESULT_OK && data != null) {
-                try{ if(data.getData()!=null) getContentResolver().takePersistableUriPermission(data.getData(), Intent.FLAG_GRANT_READ_URI_PERMISSION); }catch(Exception e){}
-                if (data.getClipData() != null) {
-                    int n = data.getClipData().getItemCount();
-                    results = new Uri[n];
-                    for (int i = 0; i < n; i++) results[i] = data.getClipData().getItemAt(i).getUri();
-                } else if (data.getData() != null) {
-                    results = new Uri[]{data.getData()};
-                }
-            }
-            if (filePathCallback != null) { filePathCallback.onReceiveValue(results); filePathCallback = null; }
-        }
     }
 
     @Override
     public void onBackPressed() {
-        if (webView.canGoBack()) webView.goBack();
-        else super.onBackPressed();
+        String js = "(function(){var m=document.querySelectorAll('.modal.open');"
+                + "if(m.length){m[m.length-1].classList.remove('open');return 1}return 0})()";
+        web.evaluateJavascript(js, value -> {
+            if (!"1".equals(value)) finish();
+        });
     }
 
-    public class DraxenBridge {
+    /** Puente JS -> Android: en la web es window.DraxenAndroid. */
+    private class Bridge {
         @JavascriptInterface
-        public void pickSong() { pickNative(); }
-        @JavascriptInterface
-        public void pickVideoExtract() { pickVideoForExtract(); }
-
-        @JavascriptInterface
-        public String listSongs() {
-            try {
-                JSONArray arr = new JSONArray();
-                String[] proj = {MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.ARTIST, MediaStore.Audio.Media.DURATION, MediaStore.Audio.Media.DATA, MediaStore.Audio.Media.ALBUM_ID};
-                Cursor c = getContentResolver().query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, proj, MediaStore.Audio.Media.IS_MUSIC + "=1", null, MediaStore.Audio.Media.TITLE + " ASC");
-                if(c!=null){
-                    while(c.moveToNext()){
-                        JSONObject o = new JSONObject();
-                        long id = c.getLong(0);
-                        o.put("id", id);
-                        o.put("title", c.getString(1)==null?"Sin titulo":c.getString(1));
-                        o.put("artist", c.getString(2)==null?"Artista desconocido":c.getString(2));
-                        o.put("duration", c.getLong(3));
-                        o.put("path", c.getString(4)==null?"":c.getString(4));
-                        o.put("uri", "content://media/external/audio/media/"+id);
-                        o.put("albumId", c.getLong(5));
-                        arr.put(o);
-                    }
-                    c.close();
-                }
-                return arr.toString();
-            } catch(Exception e){ return "[]"; }
-        }
-        @JavascriptInterface
-        public String loadSongById(String idStr) {
-            try {
-                long id = Long.parseLong(idStr);
-                Uri uri = Uri.withAppendedPath(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, String.valueOf(id));
-                String b64 = readUriToBase64(uri);
-                // Nombre
-                String name="cancion.mp3";
-                Cursor c = getContentResolver().query(uri, new String[]{MediaStore.Audio.Media.TITLE}, null, null, null);
-                if(c!=null && c.moveToFirst()){ name = c.getString(0)+".mp3"; c.close(); }
-                JSONObject o = new JSONObject();
-                o.put("name", safeName(name));
-                o.put("b64", b64);
-                return o.toString();
-            } catch(Exception e){ return "{\"error\":\""+e.getMessage().replace("\"","")+"\"}"; }
-        }
-        @JavascriptInterface
-        public String listSamples() {
-            try {
-                File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Draxen/Samples");
-                JSONArray arr = new JSONArray();
-                if(dir.exists()){
-                    File[] files = dir.listFiles();
-                    if(files!=null) for(File f: files){
-                        JSONObject o=new JSONObject(); o.put("name", f.getName()); o.put("path", f.getAbsolutePath()); o.put("size", f.length()); arr.put(o);
-                    }
-                }
-                return arr.toString();
-            } catch(Exception e){ return "[]"; }
+        public boolean begin(String name, String mime) {
+            return beginSub("", name, mime);
         }
 
         @JavascriptInterface
-        public boolean begin(String name, String type) {
+        public boolean beginSub(String sub, String name, String mime) {
             try {
-                File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Draxen");
-                if (!dir.exists()) dir.mkdirs();
-                File f = new File(dir, name);
-                currentFileName = f.getAbsolutePath();
-                currentOut = new FileOutputStream(f);
-                return true;
-            } catch (Exception e) { return false; }
+                abort();
+                if (Build.VERSION.SDK_INT >= 29) {
+                    ContentValues v = new ContentValues();
+                    v.put(MediaStore.Downloads.DISPLAY_NAME, name);
+                    v.put(MediaStore.Downloads.MIME_TYPE, mime);
+                    v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Draxen" + (sub.isEmpty() ? "" : "/" + sub));
+                    v.put(MediaStore.Downloads.IS_PENDING, 1);
+                    ContentResolver cr = getContentResolver();
+                    outUri = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                    if (outUri == null) return false;
+                    out = cr.openOutputStream(outUri);
+                } else {
+                    File dir = new File(Environment.getExternalStoragePublicDirectory(
+                            Environment.DIRECTORY_DOWNLOADS), "Draxen" + (sub.isEmpty() ? "" : "/" + sub));
+                    if (!dir.exists()) dir.mkdirs();
+                    outFile = new File(dir, name);
+                    out = new FileOutputStream(outFile);
+                }
+                return out != null;
+            } catch (Exception e) {
+                return false;
+            }
         }
+
         @JavascriptInterface
         public boolean write(String base64) {
             try {
-                if (currentOut == null) return false;
-                byte[] b = Base64.decode(base64, Base64.DEFAULT);
-                currentOut.write(b);
+                out.write(Base64.decode(base64, Base64.DEFAULT));
                 return true;
-            } catch (Exception e) { return false; }
+            } catch (Exception e) {
+                return false;
+            }
         }
+
         @JavascriptInterface
         public void end() {
-            try { if (currentOut != null) { currentOut.close(); currentOut = null; } } catch (Exception e) {}
+            try {
+                if (out != null) out.close();
+                if (outUri != null) {
+                    ContentValues v = new ContentValues();
+                    v.put(MediaStore.Downloads.IS_PENDING, 0);
+                    getContentResolver().update(outUri, v, null, null);
+                }
+            } catch (Exception e) {
+                // ignorar
+            }
+            out = null;
+            outUri = null;
+            outFile = null;
         }
+
         @JavascriptInterface
         public void abort() {
-            try { if (currentOut != null) { currentOut.close(); currentOut = null; } if (currentFileName != null) new File(currentFileName).delete(); } catch (Exception e) {}
+            try {
+                if (out != null) out.close();
+                if (outUri != null) getContentResolver().delete(outUri, null, null);
+                if (outFile != null) outFile.delete();
+            } catch (Exception e) {
+                // ignorar
+            }
+            out = null;
+            outUri = null;
+            outFile = null;
+        }
+
+        @JavascriptInterface
+        public String listSongs() {
+            JSONArray a = new JSONArray();
+            String[] cols = {MediaStore.Audio.Media._ID, MediaStore.Audio.Media.ALBUM_ID, MediaStore.Audio.Media.TITLE,
+                    MediaStore.Audio.Media.ARTIST, MediaStore.Audio.Media.DURATION};
+            try (Cursor c = getContentResolver().query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, cols,
+                    MediaStore.Audio.Media.DURATION + ">10000", null, MediaStore.Audio.Media.DATE_ADDED + " DESC")) {
+                if (c != null) {
+                    while (c.moveToNext()) {
+                        JSONObject o = new JSONObject();
+                        o.put("id", c.getLong(0));
+                        o.put("album", c.getLong(1));
+                        o.put("name", c.getString(2));
+                        o.put("artist", c.getString(3));
+                        o.put("dur", c.getLong(4));
+                        a.put(o);
+                    }
+                }
+            } catch (Exception e) {
+                // devolver lo que haya
+            }
+            return a.toString();
+        }
+
+        @JavascriptInterface
+        public void askPerms() {
+            runOnUiThread(() -> MainActivity.this.askPerms());
+        }
+
+        @JavascriptInterface
+        public void pickSong() {
+            runOnUiThread(() -> pick("audio/*", REQ_SONG));
+        }
+
+        @JavascriptInterface
+        public void pickVideo() {
+            runOnUiThread(() -> pick("video/*", REQ_VIDEO));
+        }
+
+        @JavascriptInterface
+        public void exportStart() {
+            Intent i = new Intent(MainActivity.this, ExportService.class);
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(i);
+            else startService(i);
+        }
+
+        @JavascriptInterface
+        public void exportProgress(int pct, String text) {
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            nm.notify(ExportService.ID, ExportService.build(MainActivity.this, pct, "Exportando en Draxen Music - " + pct + "%", text, true));
+        }
+
+        @JavascriptInterface
+        public void exportDone(boolean ok, String text) {
+            stopService(new Intent(MainActivity.this, ExportService.class));
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            nm.cancel(ExportService.ID);
+            nm.notify(ExportService.ID + 1, ExportService.build(MainActivity.this, 100, ok ? "Exportación lista" : "Exportación cancelada", text, false));
+        }
+
+        @JavascriptInterface
+        public void keepAwake(final boolean on) {
+            runOnUiThread(() -> web.setKeepScreenOn(on));
+        }
+
+        @JavascriptInterface
+        public void fullscreen(final boolean on) {
+            runOnUiThread(() -> {
+                View d = getWindow().getDecorView();
+                if (on) {
+                    d.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                            | View.SYSTEM_UI_FLAG_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+                } else {
+                    d.setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
+                }
+            });
         }
     }
 }
