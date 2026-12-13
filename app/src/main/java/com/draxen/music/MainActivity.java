@@ -3,6 +3,7 @@ package com.draxen.music;
 import android.app.Activity;
 import android.content.ContentResolver;
 import android.content.ContentUris;
+import android.content.res.AssetFileDescriptor;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -23,7 +24,11 @@ import android.util.Size;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import android.util.Base64;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.FrameLayout;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -34,6 +39,11 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 import java.io.ByteArrayInputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.util.HashMap;
+import java.util.Map;
 import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
 import java.io.File;
@@ -124,7 +134,10 @@ public class MainActivity extends Activity {
             if (path.startsWith("/media/")) {
                 long id = Long.parseLong(path.substring(7));
                 Uri mu = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id);
-                return new WebResourceResponse("audio/mpeg", null, getContentResolver().openInputStream(mu));
+                AssetFileDescriptor afd = getContentResolver().openAssetFileDescriptor(mu, "r");
+                Map<String, String> hd = new HashMap<>();
+                if (afd.getLength() > 0) hd.put("Content-Length", String.valueOf(afd.getLength()));
+                return new WebResourceResponse("audio/mpeg", null, 200, "OK", hd, afd.createInputStream());
             }
             if (path.startsWith("/cover/")) {
                 long id = Long.parseLong(path.substring(7));
@@ -244,7 +257,7 @@ public class MainActivity extends Activity {
                 String b64 = Base64.encodeToString(bo.toByteArray(), Base64.NO_WRAP);
                 callJs("window.draxenLoadBase64(" + JSONObject.quote(displayName(uri)) + "," + JSONObject.quote(b64) + ")");
             } catch (Exception e) {
-                callJs("alert(" + JSONObject.quote("Error leyendo: " + e.getMessage()) + ")");
+                callJs("toast(" + JSONObject.quote("Error leyendo: " + e.getMessage()) + ",6000)");
             }
         }).start();
     }
@@ -254,6 +267,92 @@ public class MainActivity extends Activity {
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType(type);
         startActivityForResult(i, req);
+    }
+
+    private FrameLayout browserBox;
+    private WebView bweb;
+    private static final String PICK_JS = "(function(){if(window.__dx)return;window.__dx=1;"
+            + "document.addEventListener('click',function(e){var t=e.target,im=null;"
+            + "if(t&&t.tagName==='IMG')im=t;else if(t&&t.querySelector)im=t.querySelector('img');"
+            + "if(!im&&t&&t.closest){var a=t.closest('a,div');if(a&&a.querySelector)im=a.querySelector('img')}"
+            + "if(!im)return;var u=im.currentSrc||im.src||'';"
+            + "if(u.indexOf('http')===0||u.indexOf('data:image')===0){e.preventDefault();e.stopPropagation();DraxenPick.pick(u)}"
+            + "},true)})()";
+
+    /** Navegador integrado: busca imagenes y al tocar una la manda a window.draxenCover(dataUrl). */
+    public class PickBridge {
+        @JavascriptInterface
+        public void pick(String url) {
+            onPick(url);
+        }
+    }
+
+    private void showBrowser(String q) {
+        if (browserBox != null) return;
+        browserBox = new FrameLayout(this);
+        browserBox.setBackgroundColor(0xFF000000);
+        bweb = new WebView(this);
+        WebSettings bs = bweb.getSettings();
+        bs.setJavaScriptEnabled(true);
+        bs.setDomStorageEnabled(true);
+        bweb.addJavascriptInterface(new PickBridge(), "DraxenPick");
+        bweb.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView v, String url) {
+                v.evaluateJavascript(PICK_JS, null);
+            }
+        });
+        browserBox.addView(bweb, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        Button x = new Button(this);
+        x.setText("✕ Cerrar");
+        x.setOnClickListener(v -> closeBrowser());
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END);
+        lp.setMargins(16, 16, 16, 16);
+        browserBox.addView(x, lp);
+        addContentView(browserBox, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        try {
+            bweb.loadUrl("https://www.bing.com/images/search?q=" + URLEncoder.encode(q + " portada album", "UTF-8"));
+        } catch (Exception e) {
+            closeBrowser();
+        }
+    }
+
+    private void closeBrowser() {
+        if (browserBox == null) return;
+        ViewGroup p = (ViewGroup) browserBox.getParent();
+        if (p != null) p.removeView(browserBox);
+        if (bweb != null) bweb.destroy();
+        browserBox = null;
+        bweb = null;
+    }
+
+    private void onPick(final String url) {
+        runOnUiThread(() -> closeBrowser());
+        new Thread(() -> {
+            try {
+                String data = url;
+                if (!url.startsWith("data:")) {
+                    HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+                    c.setConnectTimeout(15000);
+                    c.setReadTimeout(20000);
+                    c.setRequestProperty("User-Agent", "Mozilla/5.0");
+                    InputStream is = c.getInputStream();
+                    ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                    byte[] b = new byte[8192];
+                    int n;
+                    while ((n = is.read(b)) != -1) bo.write(b, 0, n);
+                    is.close();
+                    String ct = c.getContentType();
+                    if (ct == null || !ct.startsWith("image/")) ct = "image/jpeg";
+                    int sc = ct.indexOf(';');
+                    if (sc > 0) ct = ct.substring(0, sc);
+                    data = "data:" + ct + ";base64," + Base64.encodeToString(bo.toByteArray(), Base64.NO_WRAP);
+                }
+                callJs("window.draxenCover(" + JSONObject.quote(data) + ")");
+            } catch (Exception e) {
+                callJs("toast(" + JSONObject.quote("No se pudo descargar la imagen") + ",5000)");
+            }
+        }).start();
     }
 
     private static String mime(String path) {
@@ -285,6 +384,11 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (browserBox != null) {
+            if (bweb != null && bweb.canGoBack()) bweb.goBack();
+            else closeBrowser();
+            return;
+        }
         String js = "(function(){var m=document.querySelectorAll('.modal.open');"
                 + "if(m.length){m[m.length-1].classList.remove('open');return 1}return 0})()";
         web.evaluateJavascript(js, value -> {
@@ -293,7 +397,7 @@ public class MainActivity extends Activity {
     }
 
     /** Puente JS -> Android: en la web es window.DraxenAndroid. */
-    private class Bridge {
+    public class Bridge {
         @JavascriptInterface
         public boolean begin(String name, String mime) {
             return beginSub("", name, mime);
@@ -394,6 +498,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void askPerms() {
             runOnUiThread(() -> MainActivity.this.askPerms());
+        }
+
+        @JavascriptInterface
+        public void openBrowser(final String q) {
+            runOnUiThread(() -> MainActivity.this.showBrowser(q));
         }
 
         @JavascriptInterface
