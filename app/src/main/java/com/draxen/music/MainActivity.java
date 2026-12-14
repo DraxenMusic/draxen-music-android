@@ -29,6 +29,7 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> filePathCallback;
     private static final int FILE_CHOOSER_REQUEST = 1001;
     private static final int PERM_REQ = 2001;
+    private java.util.HashMap<Long,String> fileMap = new java.util.HashMap<>();
     private String currentFileName;
     private FileOutputStream currentOut;
 
@@ -51,6 +52,10 @@ public class MainActivity extends Activity {
                     String path = request.getUrl().getPath();
                     if (path != null && path.startsWith("/media/")) {
                         long id = Long.parseLong(path.substring("/media/".length()));
+                        String fp = fileMap.get(id);
+                        if (fp != null) {
+                            try { InputStream fin = new java.io.FileInputStream(new File(fp)); if (fin != null) return new WebResourceResponse("audio/mpeg", "UTF-8", fin); } catch (Exception e) {}
+                        }
                         Uri uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id);
                         InputStream in = getContentResolver().openInputStream(uri);
                         if (in != null) return new WebResourceResponse("audio/mpeg", "UTF-8", in);
@@ -140,7 +145,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void openBrowser(String query) {
             try {
-                String url = "https://www.google.com/search?tbm=isch&q=" + Uri.encode(query == null ? "" : query);
+                String q = query == null ? "" : query;
+                String url;
+                if (q.startsWith("http")) url = q;
+                else if (q.contains("%")) url = "https://www.google.com/search?tbm=isch&q=" + q;
+                else url = "https://www.google.com/search?tbm=isch&q=" + Uri.encode(q);
                 Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
                 i.setPackage("com.android.chrome");
                 try { startActivity(i); } catch (Exception e) {
@@ -152,6 +161,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void openChromeSearch(String q) { openBrowser(q); }
 
+        @JavascriptInterface
+        public boolean hasPerm() { try { return hasAudioPerm(); } catch (Exception e) { return false; } }
         @JavascriptInterface
         public void askPerms() {
             try {
@@ -188,7 +199,48 @@ public class MainActivity extends Activity {
                 }
                 c.close();
                 sb.append("]");
-                return sb.toString();
+                String out = sb.toString();
+                if (!out.equals("[]")) return out;
+                // Fallback V34: MediaStore vacío (canciones en Download sin indexar) -> escanear carpetas directo
+                try {
+                    java.util.ArrayList<File> roots = new java.util.ArrayList<>();
+                    roots.add(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS));
+                    roots.add(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC));
+                    roots.add(new File(Environment.getExternalStorageDirectory(), "Music"));
+                    roots.add(new File(Environment.getExternalStorageDirectory(), "Download"));
+                    StringBuilder sb2 = new StringBuilder("[");
+                    boolean first2 = true;
+                    fileMap.clear();
+                    for (File root : roots) {
+                        java.util.ArrayList<File> stack = new java.util.ArrayList<>();
+                        if (root != null && root.exists()) stack.add(root);
+                        int scanned = 0;
+                        while (!stack.isEmpty() && scanned < 600) {
+                            File f = stack.remove(stack.size()-1);
+                            File[] kids = null;
+                            try { kids = f.listFiles(); } catch (Exception e) {}
+                            if (kids == null) continue;
+                            for (File k : kids) {
+                                if (k.isDirectory()) { if (scanned < 600) stack.add(k); }
+                                else {
+                                    String n = k.getName().toLowerCase();
+                                    if (n.endsWith(".mp3")||n.endsWith(".m4a")||n.endsWith(".wav")||n.endsWith(".flac")||n.endsWith(".ogg")||n.endsWith(".aac")) {
+                                        scanned++;
+                                        long id = 900000000L + Math.abs((long)k.getAbsolutePath().hashCode());
+                                        fileMap.put(id, k.getAbsolutePath());
+                                        if (!first2) sb2.append(",");
+                                        first2 = false;
+                                        String title = k.getName().replaceAll("(?i)\.(mp3|m4a|wav|flac|ogg|aac)$", "");
+                                        sb2.append("{\"id\":").append(id).append(",\"name\":\"").append(esc(title)).append("\",\"artist\":\"Archivo local\",\"album\":0,\"dur\":180000}");
+                                    }
+                                }
+                            }
+                        }
+                        if (!first2) break;
+                    }
+                    sb2.append("]");
+                    return sb2.toString();
+                } catch (Exception e) { return "[]"; }
             } catch (Exception e) { return "[]"; }
         }
 
