@@ -30,6 +30,7 @@ public class MainActivity extends Activity {
     private static final int FILE_CHOOSER_REQUEST = 1001;
     private static final int PERM_REQ = 2001;
     private java.util.HashMap<Long,String> fileMap = new java.util.HashMap<>();
+    private java.util.HashMap<Long,String> uriMap = new java.util.HashMap<>();
     private String currentFileName;
     private FileOutputStream currentOut;
 
@@ -55,6 +56,15 @@ public class MainActivity extends Activity {
                         String fp = fileMap.get(id);
                         if (fp != null) {
                             try { InputStream fin = new java.io.FileInputStream(new File(fp)); if (fin != null) return new WebResourceResponse("audio/mpeg", "UTF-8", fin); } catch (Exception e) {}
+                        }
+                        String um = uriMap.get(id);
+                        if (um != null) {
+                            try {
+                                Uri u2 = null;
+                                if (um.startsWith("files:")) u2 = ContentUris.withAppendedId(MediaStore.Files.getContentUri("external"), Long.parseLong(um.substring(6)));
+                                else if (um.startsWith("audio:")) u2 = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, Long.parseLong(um.substring(6)));
+                                if (u2 != null) { InputStream in2 = getContentResolver().openInputStream(u2); if (in2 != null) return new WebResourceResponse("audio/mpeg", "UTF-8", in2); }
+                            } catch (Exception e) {}
                         }
                         Uri uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id);
                         InputStream in = getContentResolver().openInputStream(uri);
@@ -177,7 +187,7 @@ public class MainActivity extends Activity {
             try {
                 if (!hasAudioPerm()) return "[]";
                 String[] proj = { MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.ARTIST, MediaStore.Audio.Media.ALBUM, MediaStore.Audio.Media.DURATION };
-                Cursor c = getContentResolver().query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, proj, MediaStore.Audio.Media.IS_MUSIC + "!=0", null, MediaStore.Audio.Media.TITLE + " ASC");
+                Cursor c = getContentResolver().query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, proj, null, null, MediaStore.Audio.Media.TITLE + " ASC");
                 if (c == null) return "[]";
                 StringBuilder sb = new StringBuilder("[");
                 boolean first = true;
@@ -188,7 +198,7 @@ public class MainActivity extends Activity {
                 int iDur = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION);
                 while (c.moveToNext()) {
                     long dur = 0; try { dur = c.getLong(iDur); } catch (Exception e) {}
-                    if (dur < 1000) continue;
+                    if (dur < 100) continue;
                     if (!first) sb.append(",");
                     first = false;
                     sb.append("{\"id\":").append(c.getLong(iId))
@@ -198,6 +208,41 @@ public class MainActivity extends Activity {
                       .append(",\"dur\":").append(dur).append("}");
                 }
                 c.close();
+                // V37: segunda pasada - archivos de audio en Download / WhatsApp / Telegram que MediaStore guarda como Files, no como Music
+                try {
+                    String[] projF = { MediaStore.Files.FileColumns._ID, MediaStore.Files.FileColumns.TITLE, MediaStore.Files.FileColumns.MIME_TYPE, MediaStore.Files.FileColumns.SIZE };
+                    String selF = MediaStore.Files.FileColumns.MIME_TYPE + " LIKE 'audio/%'";
+                    Cursor cf = getContentResolver().query(MediaStore.Files.getContentUri("external"), projF, selF, null, MediaStore.Files.FileColumns.TITLE + " ASC");
+                    if (cf != null) {
+                        int fId = cf.getColumnIndexOrThrow(MediaStore.Files.FileColumns._ID);
+                        int fTitle = cf.getColumnIndexOrThrow(MediaStore.Files.FileColumns.TITLE);
+                        int fMime = cf.getColumnIndexOrThrow(MediaStore.Files.FileColumns.MIME_TYPE);
+                        java.util.HashSet<String> seen = new java.util.HashSet<>();
+                        // Evitar duplicados con lo ya listado (mismo titulo)
+                        String cur = sb.toString();
+                        while (cf.moveToNext()) {
+                            String ttl = cf.getString(fTitle);
+                            if (ttl == null) continue;
+                            String key = ttl.toLowerCase();
+                            if (cur.toLowerCase().contains(esc(ttl).toLowerCase())) continue;
+                            if (seen.contains(key)) continue;
+                            seen.add(key);
+                            long fid = cf.getLong(fId);
+                            long nid = 2000000000L + fid;
+                            uriMap.put(nid, "files:" + fid);
+                            if (!first) sb.append(",");
+                            first = false;
+                            String clean = ttl.replaceAll("(?i)\\.(mp3|m4a|wav|flac|ogg|aac)$", "");
+                            char Q = (char)34;
+                            sb.append("{").append(Q).append("id").append(Q).append(":").append(nid)
+                              .append(",").append(Q).append("name").append(Q).append(":").append(Q).append(esc(clean)).append(Q)
+                              .append(",").append(Q).append("artist").append(Q).append(":").append(Q).append("Archivo local").append(Q)
+                              .append(",").append(Q).append("album").append(Q).append(":0")
+                              .append(",").append(Q).append("dur").append(Q).append(":180000}");
+                        }
+                        cf.close();
+                    }
+                } catch (Exception e) {}
                 sb.append("]");
                 String out = sb.toString();
                 if (!out.equals("[]")) return out;
