@@ -22,7 +22,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.util.Base64;
+import android.util.Base64;
 
 public class MainActivity extends Activity {
     private WebView webView;
@@ -163,7 +163,7 @@ public class MainActivity extends Activity {
             // Devuelve [{id, name, artist, album, dur}] - dur en ms, como lo espera el HTML
             try {
                 if (!hasAudioPerm()) return "[]";
-                String[] proj = { MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.ARTIST, MediaStore.Audio.Media.ALBUM, MediaStore.Audio.Media.DURATION, MediaStore.Audio.Media.ALBUM_ID };
+                String[] proj = { MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.ARTIST, MediaStore.Audio.Media.ALBUM, MediaStore.Audio.Media.DURATION };
                 Cursor c = getContentResolver().query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, proj, MediaStore.Audio.Media.IS_MUSIC + "!=0", null, MediaStore.Audio.Media.TITLE + " ASC");
                 if (c == null) return "[]";
                 StringBuilder sb = new StringBuilder("[");
@@ -173,7 +173,6 @@ public class MainActivity extends Activity {
                 int iArtist = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST);
                 int iAlbum = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM);
                 int iDur = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION);
-                int iAlbumId = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID);
                 while (c.moveToNext()) {
                     long dur = 0; try { dur = c.getLong(iDur); } catch (Exception e) {}
                     if (dur < 1000) continue;
@@ -182,7 +181,7 @@ public class MainActivity extends Activity {
                     sb.append("{\"id\":").append(c.getLong(iId))
                       .append(",\"name\":\"").append(esc(c.getString(iTitle)))
                       .append("\",\"artist\":\"").append(esc(c.getString(iArtist)))
-                      .append("\",\"album\":").append(c.getLong(iAlbumId))
+                      .append("\",\"album\":").append(0)
                       .append(",\"dur\":").append(dur).append("}");
                 }
                 c.close();
