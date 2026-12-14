@@ -113,10 +113,11 @@ header{min-width:0;position:relative;z-index:5}
 .inshot-cat-v13 .ic{font-size:20px!important;line-height:1}
 .inshot-cat-v13 .lb{font-size:11px!important}
 /* Ocultar barras de abajo - su funcionamiento vive en el carrete */
-#panel{display:none!important}
+#panel{display:block!important}
 .add{display:none!important}
-/* La barra Diseño | Ampliar | Iman | - | + tambien se oculta, su funcion va al carrete */
-.tbar .chips, .tbar + div{display:none}
+.tr{display:none!important}
+#panel{margin-top:6px!important}
+#panel .hd{margin-bottom:8px}
 
 
 /* V15 - Icono Espectro con barritas blancas, como los otros */
@@ -584,33 +585,46 @@ syncFS();renderLay();renderTL();renderPanel();loop();
   if(dock && tbar && tbar.parentNode){ tbar.parentNode.insertBefore(dock, tbar.nextSibling); }
   var row=document.getElementById('inshotRowV13');
   if(!row) return;
+  function needSel(){ if(!window.sel && typeof sel==='undefined'){} try{ if(!sel){ toast('Toca primero una canción en la línea de tiempo'); return false; } }catch(e){ toast('Toca primero una canción en la línea de tiempo'); return false; } return true; }
+  function openPanel(tl){ try{ tool=tl; document.getElementById('lay').classList.remove('open'); renderPanel(); document.getElementById('panel').scrollIntoView({behavior:'smooth',block:'nearest'}); }catch(e){ toast('Toca primero una canción'); } }
+  function openLay(tab, sele){ try{ LT=tab; if(sele) SELE=sele; renderLay(); document.getElementById('lay').classList.add('open'); }catch(e){} }
   row.addEventListener('click', function(e){
     var b=e.target.closest('.inshot-cat-v13'); if(!b) return;
     document.querySelectorAll('.inshot-cat-v13').forEach(function(x){x.classList.remove('on')}); b.classList.add('on');
     var r=b.dataset.r;
-    if(r==='caratula'){ document.getElementById('caratulaGaleriaV13').click(); return; }
     if(r==='mm'){ var m=document.getElementById('mm'); if(m) m.classList.add('open'); return; }
-    if(r==='fondo' || r==='espectro' || r==='texto'){ var lay=document.getElementById('lay'); if(lay) lay.classList.add('open'); return; }
-    if(r==='sample'){ var sm=document.getElementById('mm'); if(sm) sm.classList.add('open'); setTimeout(function(){ var tabs=document.querySelectorAll('#mmt button'); /* Samples = Efectos tab */ if(tabs[2]) tabs[2].click(); },100); return; }
-    if(r==='sincronizar'){ var b2=[...document.querySelectorAll('button')].find(function(x){return x.textContent.includes('Sincronizar')}); if(b2) b2.click(); return; }
-    if(r==='diseno'){ var lay=document.getElementById('lay'); if(lay) lay.classList.add('open'); return; }
-    if(r==='ampliar'){ var b3=[...document.querySelectorAll('button')].find(function(x){return x.textContent.includes('Ampliar')}); if(b3) b3.click(); return; }
-    if(r==='iman'){ var b4=[...document.querySelectorAll('button')].find(function(x){return x.textContent.includes('Imán')}); if(b4) b4.click(); return; }
-    if(r==='duplicar'){ var b5=[...document.querySelectorAll('button')].find(function(x){return x.textContent.includes('Duplicar')}); if(b5) b5.click(); return; }
-    if(r==='quitarvoz'){ var b6=[...document.querySelectorAll('button')].find(function(x){return x.textContent.includes('Quitar voz')}); if(b6) b6.click(); else { var vr=document.getElementById('vr'); if(vr) vr.classList.add('open'); } return; }
-    if(r==='quitar'){ var b7=[...document.querySelectorAll('button')].find(function(x){return x.textContent.trim()==='Quitar' || x.textContent.includes('Quitar')}); if(b7) b7.click(); return; }
-    // Panel real de abajo
-    var panel=document.getElementById('panel');
-    if(panel){ panel.scrollIntoView({behavior:'smooth'}); var want = r==='vol' ? 'Volumen' : r==='eq' ? 'Ecualizador' : r==='cortar' ? 'Recortar' : r==='fundido' ? 'Fundido' : 'Auto'; var btns=panel.querySelectorAll('button'); for(var i=0;i<btns.length;i++){ if(btns[i].textContent.indexOf(want)!==-1){ btns[i].click(); break; } } }
+    if(r==='sample'){ var sm=document.getElementById('mm'); if(sm) sm.classList.add('open'); setTimeout(function(){ var tabs=document.querySelectorAll('#mmt button'); if(tabs[2]) tabs[2].click(); },100); return; }
+    if(r==='caratula'){ if(!needSel()) return; document.getElementById('caratulaGaleriaV13').click(); return; }
+    if(r==='vol'){ if(!needSel()) return; openPanel('vol'); return; }
+    if(r==='eq'){ if(!needSel()) return; openPanel('eq'); return; }
+    if(r==='cortar'){ if(!needSel()) return; openPanel('trim'); return; }
+    if(r==='fundido'){ if(!needSel()) return; openPanel('fade'); return; }
+    if(r==='fondo'){ if(!needSel()) return; openPanel('bg'); return; }
+    if(r==='sincronizar'){ if(!needSel()) return; openPanel('sync'); return; }
+    if(r==='espectro'){ openLay('sty','spec'); return; }
+    if(r==='texto'){ openLay('txt','text'); return; }
+    if(r==='diseno'){ openLay('el','cover'); return; }
+    if(r==='automix'){ var amb=document.getElementById('amb'); if(amb) amb.click(); return; }
+    if(r==='ampliar'){ var vbt=document.getElementById('vbt'); if(vbt) vbt.click(); return; }
+    if(r==='iman'){ var sn=document.getElementById('snap'); if(sn){ sn.checked=!sn.checked; toast(sn.checked?'Imán ON: se pega a bordes y cabezal':'Imán OFF'); } return; }
+    if(r==='duplicar'){ if(!needSel()) return; try{ dup(); toast('Duplicado'); }catch(e){} return; }
+    if(r==='quitarvoz'){ if(!needSel()) return; try{ vocalRemove(); }catch(e){ toast('Quitar voz: toca una canción estéreo'); } return; }
+    if(r==='quitar'){ if(!needSel()) return; try{ del(); toast('Quitado'); }catch(e){} return; }
   });
+  // CARATULA REAL: usa el sistema original, no un recuadrito de 90px encima
   document.getElementById('caratulaGaleriaV13').addEventListener('change', function(e){
     var file=e.target.files[0]; if(!file) return;
     var url=URL.createObjectURL(file);
-    var pv=document.getElementById('pv');
-    var ex=document.getElementById('caratulaPreviewV13');
-    if(!ex){ ex=document.createElement('img'); ex.id='caratulaPreviewV13'; ex.style.cssText='position:absolute;left:12px;top:12px;width:90px;height:90px;object-fit:cover;border-radius:12px;z-index:5;border:2px solid #fff'; pv.appendChild(ex); }
-    ex.src=url; alert('Carátula lista: '+file.name);
+    // Resetear caratula a grande y centrada - este era el bug del recuadro chiquito
+    try{ LAY.cover={x:0,y:0,s:1,o:1}; SELE='cover'; }catch(err){}
+    // Quitar el recuadro viejo de v13/v15 si existe
+    var old=document.getElementById('caratulaPreviewV13'); if(old) old.remove();
+    if(window.draxenCover){ window.draxenCover(url); }
+    e.target.value='';
   });
+  // Cuando confirma "Usar como portada", asegurar que quede grande y centrada
+  var cvp1=document.getElementById('cvp1');
+  if(cvp1){ cvp1.addEventListener('click', function(){ try{ LAY.cover={x:0,y:0,s:1,o:1}; dirty(); }catch(err){} }); }
   var mml=document.getElementById('mml');
   if(mml) mml.addEventListener('click', function(e){
     var btn=e.target.closest('[data-pl]'); if(!btn) return;
