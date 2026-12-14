@@ -183,114 +183,107 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String listSongs() {
-            // Devuelve [{id, name, artist, album, dur}] - dur en ms, como lo espera el HTML
+            char Q = (char)34;
+            StringBuilder sb = new StringBuilder("[");
+            boolean[] first = new boolean[]{true};
+            // Pasada 1: MediaStore Audio sin filtro IS_MUSIC
             try {
-                if (!hasAudioPerm()) return "[]";
                 String[] proj = { MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.ARTIST, MediaStore.Audio.Media.ALBUM, MediaStore.Audio.Media.DURATION };
                 Cursor c = getContentResolver().query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, proj, null, null, MediaStore.Audio.Media.TITLE + " ASC");
-                if (c == null) return "[]";
-                StringBuilder sb = new StringBuilder("[");
-                boolean first = true;
-                int iId = c.getColumnIndexOrThrow(MediaStore.Audio.Media._ID);
-                int iTitle = c.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE);
-                int iArtist = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST);
-                int iAlbum = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM);
-                int iDur = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION);
-                while (c.moveToNext()) {
-                    long dur = 0; try { dur = c.getLong(iDur); } catch (Exception e) {}
-                    if (dur < 100) continue;
-                    if (!first) sb.append(",");
-                    first = false;
-                    sb.append("{\"id\":").append(c.getLong(iId))
-                      .append(",\"name\":\"").append(esc(c.getString(iTitle)))
-                      .append("\",\"artist\":\"").append(esc(c.getString(iArtist)))
-                      .append("\",\"album\":").append(0)
-                      .append(",\"dur\":").append(dur).append("}");
-                }
-                c.close();
-                // V37: segunda pasada - archivos de audio en Download / WhatsApp / Telegram que MediaStore guarda como Files, no como Music
-                try {
-                    String[] projF = { MediaStore.Files.FileColumns._ID, MediaStore.Files.FileColumns.TITLE, MediaStore.Files.FileColumns.MIME_TYPE, MediaStore.Files.FileColumns.SIZE };
-                    String selF = MediaStore.Files.FileColumns.MIME_TYPE + " LIKE 'audio/%'";
-                    Cursor cf = getContentResolver().query(MediaStore.Files.getContentUri("external"), projF, selF, null, MediaStore.Files.FileColumns.TITLE + " ASC");
-                    if (cf != null) {
-                        int fId = cf.getColumnIndexOrThrow(MediaStore.Files.FileColumns._ID);
-                        int fTitle = cf.getColumnIndexOrThrow(MediaStore.Files.FileColumns.TITLE);
-                        int fMime = cf.getColumnIndexOrThrow(MediaStore.Files.FileColumns.MIME_TYPE);
-                        java.util.HashSet<String> seen = new java.util.HashSet<>();
-                        // Evitar duplicados con lo ya listado (mismo titulo)
-                        String cur = sb.toString();
-                        while (cf.moveToNext()) {
-                            String ttl = cf.getString(fTitle);
+                if (c != null) {
+                    int iId = c.getColumnIndex(MediaStore.Audio.Media._ID);
+                    int iTitle = c.getColumnIndex(MediaStore.Audio.Media.TITLE);
+                    int iArtist = c.getColumnIndex(MediaStore.Audio.Media.ARTIST);
+                    int iAlbum = c.getColumnIndex(MediaStore.Audio.Media.ALBUM);
+                    int iDur = c.getColumnIndex(MediaStore.Audio.Media.DURATION);
+                    while (c.moveToNext()) {
+                        try {
+                            long dur = (iDur >= 0) ? c.getLong(iDur) : 0;
+                            String ttl = (iTitle >= 0) ? c.getString(iTitle) : null;
                             if (ttl == null) continue;
-                            String key = ttl.toLowerCase();
-                            if (cur.toLowerCase().contains(esc(ttl).toLowerCase())) continue;
+                            if (!first[0]) sb.append(",");
+                            first[0] = false;
+                            String art = (iArtist >= 0 && c.getString(iArtist) != null) ? c.getString(iArtist) : "Archivo local";
+                            long id = (iId >= 0) ? c.getLong(iId) : 0;
+                            sb.append("{").append(Q).append("id").append(Q).append(":").append(id)
+                              .append(",").append(Q).append("name").append(Q).append(":").append(Q).append(esc(ttl)).append(Q)
+                              .append(",").append(Q).append("artist").append(Q).append(":").append(Q).append(esc(art)).append(Q)
+                              .append(",").append(Q).append("album").append(Q).append(":0")
+                              .append(",").append(Q).append("dur").append(Q).append(":").append(dur).append("}");
+                        } catch (Exception e) {}
+                    }
+                    try { c.close(); } catch (Exception e) {}
+                }
+            } catch (Exception e) {}
+            // Pasada 2: MediaStore Files audio/* con DISPLAY_NAME (TITLE no existe seguro en Files)
+            try {
+                String[] projF = { MediaStore.Files.FileColumns._ID, MediaStore.Files.FileColumns.DISPLAY_NAME, MediaStore.Files.FileColumns.MIME_TYPE };
+                String selF = MediaStore.Files.FileColumns.MIME_TYPE + " LIKE 'audio/%'";
+                Cursor cf = getContentResolver().query(MediaStore.Files.getContentUri("external"), projF, selF, null, MediaStore.Files.FileColumns.DISPLAY_NAME + " ASC");
+                if (cf != null) {
+                    int fId = cf.getColumnIndex(MediaStore.Files.FileColumns._ID);
+                    int fName = cf.getColumnIndex(MediaStore.Files.FileColumns.DISPLAY_NAME);
+                    java.util.HashSet<String> seen = new java.util.HashSet<>();
+                    String curLower = sb.toString().toLowerCase();
+                    while (cf.moveToNext()) {
+                        try {
+                            String disp = (fName >= 0) ? cf.getString(fName) : null;
+                            if (disp == null) continue;
+                            String key = disp.toLowerCase();
                             if (seen.contains(key)) continue;
+                            if (curLower.contains(esc(disp).toLowerCase())) continue;
                             seen.add(key);
-                            long fid = cf.getLong(fId);
+                            long fid = (fId >= 0) ? cf.getLong(fId) : 0;
                             long nid = 2000000000L + fid;
                             uriMap.put(nid, "files:" + fid);
-                            if (!first) sb.append(",");
-                            first = false;
-                            String clean = ttl.replaceAll("(?i)\\.(mp3|m4a|wav|flac|ogg|aac)$", "");
-                            char Q = (char)34;
+                            if (!first[0]) sb.append(",");
+                            first[0] = false;
+                            String clean = disp.replaceAll("(?i)\\.(mp3|m4a|wav|flac|ogg|aac)$", "");
                             sb.append("{").append(Q).append("id").append(Q).append(":").append(nid)
                               .append(",").append(Q).append("name").append(Q).append(":").append(Q).append(esc(clean)).append(Q)
                               .append(",").append(Q).append("artist").append(Q).append(":").append(Q).append("Archivo local").append(Q)
                               .append(",").append(Q).append("album").append(Q).append(":0")
                               .append(",").append(Q).append("dur").append(Q).append(":180000}");
-                        }
-                        cf.close();
+                        } catch (Exception e) {}
                     }
-                } catch (Exception e) {}
-                sb.append("]");
-                String out = sb.toString();
-                if (!out.equals("[]")) return out;
-                try {
-                    char Q = (char)34;
+                    try { cf.close(); } catch (Exception e) {}
+                }
+            } catch (Exception e) {}
+            // Pasada 3: escaneo directo de carpetas (solo si tiene acceso, si no, no rompe nada)
+            try {
+                if (first[0]) {
                     java.util.ArrayList<File> roots = new java.util.ArrayList<>();
                     roots.add(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS));
                     roots.add(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC));
-                    roots.add(new File(Environment.getExternalStorageDirectory(), "Music"));
-                    roots.add(new File(Environment.getExternalStorageDirectory(), "Download"));
-                    StringBuilder sb2 = new StringBuilder("[");
-                    boolean first2 = true;
-                    fileMap.clear();
                     for (File root : roots) {
-                        java.util.ArrayList<File> stack = new java.util.ArrayList<>();
-                        if (root != null && root.exists()) stack.add(root);
-                        int scanned = 0;
-                        while (!stack.isEmpty() && scanned < 600) {
-                            File f = stack.remove(stack.size()-1);
-                            File[] kids = null;
-                            try { kids = f.listFiles(); } catch (Exception e) {}
-                            if (kids == null) continue;
-                            for (File k : kids) {
-                                if (k.isDirectory()) { if (scanned < 600) stack.add(k); }
-                                else {
-                                    String n = k.getName().toLowerCase();
-                                    if (n.endsWith(".mp3") || n.endsWith(".m4a") || n.endsWith(".wav") || n.endsWith(".flac") || n.endsWith(".ogg") || n.endsWith(".aac")) {
-                                        scanned++;
-                                        long id = 900000000L + Math.abs((long)k.getAbsolutePath().hashCode());
-                                        fileMap.put(id, k.getAbsolutePath());
-                                        if (!first2) sb2.append(",");
-                                        first2 = false;
-                                        String title = k.getName().replaceAll("(?i)[.](mp3|m4a|wav|flac|ogg|aac)$", "");
-                                        sb2.append("{").append(Q).append("id").append(Q).append(":").append(id);
-                                        sb2.append(",").append(Q).append("name").append(Q).append(":").append(Q).append(esc(title)).append(Q);
-                                        sb2.append(",").append(Q).append("artist").append(Q).append(":").append(Q).append("Archivo local").append(Q);
-                                        sb2.append(",").append(Q).append("album").append(Q).append(":0");
-                                        sb2.append(",").append(Q).append("dur").append(Q).append(":180000}");
-                                    }
+                        if (root == null || !root.exists()) continue;
+                        File[] kids = null;
+                        try { kids = root.listFiles(); } catch (Exception e) {}
+                        if (kids == null) continue;
+                        for (File k : kids) {
+                            try {
+                                if (k.isDirectory()) continue;
+                                String n = k.getName().toLowerCase();
+                                if (n.endsWith(".mp3") || n.endsWith(".m4a") || n.endsWith(".wav") || n.endsWith(".flac") || n.endsWith(".ogg") || n.endsWith(".aac")) {
+                                    long id = 900000000L + Math.abs((long)k.getAbsolutePath().hashCode());
+                                    fileMap.put(id, k.getAbsolutePath());
+                                    if (!first[0]) sb.append(",");
+                                    first[0] = false;
+                                    String title = k.getName().replaceAll("(?i)\\.(mp3|m4a|wav|flac|ogg|aac)$", "");
+                                    sb.append("{").append(Q).append("id").append(Q).append(":").append(id)
+                                      .append(",").append(Q).append("name").append(Q).append(":").append(Q).append(esc(title)).append(Q)
+                                      .append(",").append(Q).append("artist").append(Q).append(":").append(Q).append("Archivo local").append(Q)
+                                      .append(",").append(Q).append("album").append(Q).append(":0")
+                                      .append(",").append(Q).append("dur").append(Q).append(":180000}");
                                 }
-                            }
+                            } catch (Exception e) {}
                         }
-                        if (!first2) break;
+                        if (!first[0]) break;
                     }
-                    sb2.append("]");
-                    return sb2.toString();
-                } catch (Exception e) { return "[]"; }
-            } catch (Exception e) { return "[]"; }
+                }
+            } catch (Exception e) {}
+            sb.append("]");
+            return sb.toString();
         }
 
         @JavascriptInterface
