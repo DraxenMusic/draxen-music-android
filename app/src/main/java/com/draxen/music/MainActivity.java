@@ -79,6 +79,8 @@ public class MainActivity extends Activity {
             }
         });
         webView.loadUrl("file:///android_asset/index.html");
+        // V33: pedir permiso al abrir, para que la lista no quede en 0
+        webView.postDelayed(() -> { try { if (!hasAudioPerm()) requestPermissions(new String[]{audioPerm()}, PERM_REQ); } catch (Exception e) {} }, 1200);
     }
 
     private String audioPerm() {
