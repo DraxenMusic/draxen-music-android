@@ -632,4 +632,71 @@ window.__inshotApply = function(){
 setTimeout(window.__inshotApply, 800);
 </script>
 
+<script>
+// Draxen v2 - Forzar biblioteca a InShot buscando por TEXTO, no por ID
+(function(){
+  function apply(){
+    // 1. Quitar buscador "Buscar por nombre"
+    document.querySelectorAll('input').forEach(inp=>{
+      if((inp.placeholder||'').toLowerCase().includes('buscar por')) inp.closest('div').style.display='none';
+    });
+    // 2. Quitar botones gigantes Escuchar / Agregar
+    document.querySelectorAll('button').forEach(b=>{
+      const t=(b.textContent||'').trim();
+      if(t.includes('Escuchar') || t.includes('Agregar al timeline')) b.style.display='none';
+    });
+    // 3. Estilo InShot forzado en el panel que contiene "Mi Música"
+    document.querySelectorAll('div').forEach(d=>{
+      if(d.textContent && d.textContent.includes('Mi Música') && d.textContent.includes('Destacada')){
+        d.style.background='#1A1A1A'; d.style.borderRadius='20px 20px 0 0';
+      }
+    });
+    // 4. Reestructurar cada canción: buscar filas que tienen duración tipo 3:42 o 97:50
+    document.querySelectorAll('div').forEach(row=>{
+      const txt=row.textContent||'';
+      if(/·\s*\d+:\d+/.test(txt) && row.querySelector('button') && row.children.length<6){
+        row.style.cssText='display:flex!important;gap:12px!important;align-items:center!important;padding:10px 16px!important;background:#1A1A1A!important';
+        // Portada: primer círculo -> cuadrado 56px
+        const circle=row.querySelector('div');
+        if(circle){ circle.style.cssText='width:56px!important;height:56px!important;border-radius:8px!important;flex-shrink:0!important;background:#333!important;box-shadow:none!important;'; }
+      }
+    });
+    // 5. Fila superior: Destacada | Mi Música | Efectos -> quitar pills, dejar texto plano con línea abajo
+    document.querySelectorAll('button').forEach(b=>{
+      const t=(b.textContent||'').trim();
+      if(['Destacada','Mi Música','Efectos'].includes(t)){
+        b.style.cssText='background:none!important;border:none!important;box-shadow:none!important;border-radius:0!important;color:#fff!important;padding:6px 0!important;font-size:15px!important';
+        if(t==='Mi Música') b.style.borderBottom='2px solid #fff';
+      }
+      if(t.includes('Favoritas')||t.includes('Recientes')||t.includes('Todas')||t.includes('ABRIR')){
+        // Segunda fila: ocultar Favoritas/Recientes, dejar Todas blanca y ABRIR verde
+        if(t.includes('Favoritas')||t.includes('Recientes')) b.style.display='none';
+        if(t==='Todas'){ b.style.cssText='background:#fff!important;color:#000!important;border-radius:20px!important;padding:8px 22px!important;font-weight:800!important;border:none!important'; }
+        if(t.includes('ABRIR')){ b.style.cssText='background:none!important;color:#00D68F!important;font-weight:700!important;border:none!important;box-shadow:none!important'; }
+      }
+    });
+  }
+  // Click en canción = activar como InShot: morado + pausa + + rosado + onda
+  document.addEventListener('click', (e)=>{
+    const track = e.target.closest('div');
+    if(!track) return;
+    // Solo si está dentro de la lista de música (tiene duración)
+    if(!/·\s*\d+:\d+/.test(track.textContent||'')) return;
+    // Quitar activo anterior
+    document.querySelectorAll('.inshot-active').forEach(x=>{ x.classList.remove('inshot-active'); x.style.background='#1A1A1A'; });
+    document.querySelectorAll('.inshot-wave').forEach(w=>w.remove());
+    track.classList.add('inshot-active');
+    track.style.background='#242424';
+    // Crear onda morada debajo
+    const wave=document.createElement('div');
+    wave.className='inshot-wave';
+    wave.style.cssText='margin:0 16px 10px;background:#8A6BC0;border-radius:10px;height:38px;position:relative;overflow:hidden';
+    wave.innerHTML='<div style="position:absolute;inset:0;background:repeating-linear-gradient(90deg,#B388FF 0 2px,transparent 2px 5px);opacity:.9"></div><div style="position:absolute;left:8px;top:50%;transform:translateY(-50%);background:rgba(0,0,0,.35);color:#fff;font-size:11px;padding:2px 6px;border-radius:10px">0:03.5</div><div style="position:absolute;left:8px;top:0;bottom:0;width:3px;background:#fff"></div>';
+    track.after(wave);
+  });
+  setInterval(apply, 800);
+  document.addEventListener('DOMContentLoaded', apply);
+})();
+
+</script>
 </body></html>
