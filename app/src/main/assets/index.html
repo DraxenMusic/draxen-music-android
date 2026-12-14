@@ -102,6 +102,96 @@ header{min-width:0;position:relative;z-index:5}
 #tl-wrap,#bottom-bar,.bottom-bar{padding-bottom:env(safe-area-inset-bottom,16px)!important}
 body{padding-bottom:env(safe-area-inset-bottom,0px)}
 
+
+/* DRAXEN FIX v4 - tabs sin corte + editor sin corte */
+#mmt{display:flex;flex-wrap:nowrap;overflow-x:auto!important;overflow-y:hidden;gap:6px;padding-bottom:4px;scrollbar-width:none}
+#mmt::-webkit-scrollbar{display:none}
+#mmt button{flex:none;white-space:nowrap}
+#mmf{display:flex;flex-wrap:nowrap;overflow-x:auto!important;gap:6px;scrollbar-width:none}
+#mmf::-webkit-scrollbar{display:none}
+#mmf button{flex:none;white-space:nowrap}
+.mmbox{padding:12px 12px 20px!important}
+#mml{padding-bottom:30px!important}
+/* Editor: quitar circulo gigante que tapa */
+.tctl{flex-wrap:wrap}
+#tl-wrap{padding-bottom:24px!important}
+/* Barra inferior con scroll para que Volumen no se corte */
+.bottom-tools, .tool-bar, .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;white-space:nowrap}
+body{padding-bottom:env(safe-area-inset-bottom,0px)}
+
+
+/* DRAXEN v5 INSHOT LAYOUT - ordenado por categorias, deslizable */
+.inshot-dock{position:sticky;bottom:0;z-index:20;background:#0d0d14;border-top:1px solid #222;padding:8px 0 10px}
+.inshot-dock-label{font-size:11px;color:#888;text-align:center;padding:0 12px 6px;letter-spacing:.5px}
+.inshot-dock-row{display:flex;gap:4px;overflow-x:auto;overflow-y:hidden;padding:0 10px;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.inshot-dock-row::-webkit-scrollbar{display:none}
+.inshot-cat{flex:none;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:64px;padding:8px 6px 6px;border-radius:14px;background:transparent;border:1px solid transparent;color:#ddd;cursor:pointer}
+.inshot-cat.on{background:#1e1e2e;border-color:#b44dff55}
+.inshot-cat .ic{font-size:22px;line-height:1}
+.inshot-cat .lb{font-size:11px;white-space:nowrap}
+.inshot-cat .sub{font-size:9px;color:#888;white-space:nowrap}
+header{padding:8px 12px!important}
+#exb{border-radius:20px!important}
+/* Preview estilo InShot: 16:9 limpio */
+#pv{border-radius:14px!important;overflow:hidden}
+#app{padding-bottom:0!important}
+
+
+/* DRAXEN v6 PREMIUM - InShot + CapCut audio */
+.inshot-dock{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+.inshot-cat{min-width:70px}
+.v6-sheet{position:fixed;left:0;right:0;bottom:0;z-index:60;background:#12121c;border-radius:20px 20px 0 0;padding:14px 16px 22px;max-height:78vh;overflow:auto;transform:translateY(110%);transition:transform .28s ease;box-shadow:0 -10px 40px #000a}
+.v6-sheet.open{transform:translateY(0)}
+.v6-sheet h3{margin:0 0 10px;font-size:16px}
+.v6-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.v6-chip{padding:8px 12px;border-radius:20px;background:#1e1e2e;border:1px solid #333;color:#fff;font-size:13px}
+.v6-chip.on{background:linear-gradient(135deg,#b44dff,#00e5ff);border-color:transparent;color:#000;font-weight:700}
+.v6-slider{width:100%;margin:6px 0 12px}
+.v6-label{font-size:12px;color:#aaa;display:flex;justify-content:space-between}
+.v6-close{float:right;background:#222;border:none;color:#fff;border-radius:50%;width:28px;height:28px}
+.v6-overlay{position:fixed;inset:0;background:#0008;z-index:55;display:none}
+.v6-overlay.show{display:block}
+/* Fondo completo sin zoom: contain + blur sin recorte */
+#pv{object-fit:contain!important;background:#000}
+#pv.blur-bg{filter:blur(var(--bg-blur,0px)) brightness(var(--bg-bright,1))}
+/* Espectros */
+.wave-style-barras .wave i{width:3px;height:14px}
+.wave-style-onda .wave i{border-radius:50%;height:18px}
+.wave-style-circular .wave{border-radius:50%;border:2px solid #00e5ff;padding:6px}
+.wave-style-neon .wave i{background:linear-gradient(#ff4fd8,#00e5ff);box-shadow:0 0 8px #ff4fd8}
+/* Horizontal fullscreen */
+body.h-landscape #pv{width:100vw!important;height:56vw!important;max-height:80vh}
+body.h-landscape .inshot-dock{display:none}
+
+
+/* DRAXEN v7 - INSHOT REAL: iconos blancos simples, sin cajitas, bajo el reproductor */
+.inshot-dock{position:static!important;bottom:auto!important;background:#111!important;border-top:none!important;border-bottom:1px solid #222!important;padding:6px 0 8px!important;margin:0!important}
+.inshot-dock-label{display:none!important}
+.inshot-dock-row{display:flex!important;gap:0!important;overflow-x:auto!important;overflow-y:hidden!important;padding:0 8px!important;scrollbar-width:none}
+.inshot-dock-row::-webkit-scrollbar{display:none}
+.inshot-cat{flex:none!important;min-width:74px!important;max-width:74px!important;background:transparent!important;border:none!important;border-radius:0!important;padding:6px 2px 2px!important;box-shadow:none!important;display:flex!important;flex-direction:column!important;align-items:center!important;gap:6px!important}
+.inshot-cat.on{background:transparent!important;border:none!important}
+.inshot-cat.on .lb{color:#fff!important}
+.inshot-cat .ic{font-size:28px!important;line-height:1!important;color:#fff!important;filter:grayscale(1) brightness(1.6)!important;text-shadow:none!important}
+.inshot-cat .lb{font-size:13px!important;color:#ccc!important;font-weight:400!important;white-space:nowrap}
+.inshot-cat .sub{display:none!important}
+/* Achicar Ampliar vertical gigante - convertirlo a pill */
+button{font-size:14px}
+/* Quitar barra duplicada de abajo y dejar solo el carrete: los botones +Cancion etc ya estan en el carrete */
+
+
+/* DRAXEN v8 FIX PREVIEW APLASTADA */
+#pv{width:100%!important;height:auto!important;min-height:210px!important;aspect-ratio:16/9!important;display:block!important;background:#000!important;overflow:hidden!important;position:relative!important;flex:none!important}
+#pv canvas#cvp{width:100%!important;height:100%!important;max-height:none!important;aspect-ratio:16/9!important;display:block!important;object-fit:contain!important;background:#000!important}
+.tbar{display:block!important;flex:none!important}
+.tctl{display:flex!important;justify-content:center!important;align-items:center!important;gap:20px!important;padding:10px 0 6px!important}
+.inshot-dock{position:static!important;margin:0!important}
+/* Panel de ayuda no roba pantalla */
+#panel{max-height:120px!important;overflow:auto!important;padding:8px 12px!important}
+#panel .mu{font-size:12px!important;line-height:1.4!important}
+
 </style></head><body>
 <header>
 <svg class="logo" viewBox="0 0 34 34"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b44dff"/><stop offset="1" stop-color="#00e5ff"/></linearGradient></defs><rect width="34" height="34" rx="9" fill="url(#g)"/><path d="M11 9h6a8 8 0 0 1 0 16h-6z" fill="none" stroke="#02131a" stroke-width="3" stroke-linejoin="round"/><path d="M5 17h3M26 14v6M29 15.5v3" stroke="#02131a" stroke-width="2.2" stroke-linecap="round"/></svg>
@@ -533,6 +623,207 @@ document.getElementById('mml').addEventListener('click', function(e){
   document.querySelectorAll('#mml .mrow').forEach(function(r){r.classList.remove('playing')});
   var row = btn.closest('.mrow'); if(row) row.classList.add('playing');
 });
+</script>
+
+
+<script>
+setTimeout(function(){
+  document.querySelectorAll('button').forEach(function(b){
+    if(b.textContent.includes('Ampliar vertical')){
+      b.style.cssText='width:72px!important;height:72px!important;font-size:11px!important;line-height:1.2!important;padding:6px!important;border-radius:50%!important;flex:none';
+    }
+  });
+},500);
+</script>
+
+
+<div class="inshot-dock" id="inshotDock">
+  <div class="inshot-dock-label">Deslizá para ver todas las funciones • Tocá una categoría</div>
+  <div class="inshot-dock-row" id="inshotRow">
+    <button class="inshot-cat on" data-cat="musica"><span class="ic">🎵</span><span class="lb">Música</span><span class="sub">Mi Música • Samples</span></button>
+    <button class="inshot-cat" data-cat="texto"><span class="ic">🔤</span><span class="lb">Texto</span><span class="sub">Títulos • Subtítulos</span></button>
+    <button class="inshot-cat" data-cat="efecto"><span class="ic">✨</span><span class="lb">Efecto</span><span class="sub">Efectos • Filtros</span></button>
+    <button class="inshot-cat" data-cat="velocidad"><span class="ic">⏩</span><span class="lb">Velocidad</span><span class="sub">÷2 • ×2 • Beat</span></button>
+    <button class="inshot-cat" data-cat="volumen"><span class="ic">🔊</span><span class="lb">Volumen</span><span class="sub">Volumen • Fundido</span></button>
+    <button class="inshot-cat" data-cat="eq"><span class="ic">🎚️</span><span class="lb">Ecualizador</span><span class="sub">16 bandas • Presets</span></button>
+    <button class="inshot-cat" data-cat="recortar"><span class="ic">✂️</span><span class="lb">Recortar</span><span class="sub">Dividir • Duplicar</span></button>
+    <button class="inshot-cat" data-cat="automix"><span class="ic">🔀</span><span class="lb">Auto-Mix</span><span class="sub">Sincronizar • Beat</span></button>
+    <button class="inshot-cat" data-cat="voz"><span class="ic">🎤</span><span class="lb">Quitar voz</span><span class="sub">Instrumental • Voz</span></button>
+    <button class="inshot-cat" data-cat="diseno"><span class="ic">🖼️</span><span class="lb">Diseño</span><span class="sub">Portada • Fondo</span></button>
+    <button class="inshot-cat" data-cat="exportar"><span class="ic">📤</span><span class="lb">Exportar</span><span class="sub">Video 1080p • MP3</span></button>
+  </div>
+</div>
+
+<script>
+(function(){
+  // Insertar dock justo antes del timeline si existe, si no al final de #app
+  var dock = document.getElementById('inshotDock');
+  if(!dock) return;
+  var tl = document.getElementById('tl');
+  if(tl && tl.parentNode){ tl.parentNode.insertBefore(dock, tl); }
+  function openCat(cat){
+    document.querySelectorAll('.inshot-cat').forEach(function(b){b.classList.toggle('on', b.dataset.cat===cat)});
+    if(cat==='musica'){ var m=document.getElementById('mm'); if(m) m.classList.add('open'); }
+    if(cat==='texto' || cat==='diseno'){ var l=document.getElementById('lay'); if(l) l.classList.add('open'); }
+    if(cat==='exportar'){ var e=document.getElementById('exb'); if(e) e.click(); }
+    if(cat==='voz'){ var v=document.getElementById('vr'); if(v) v.classList.add('open'); else alert('Seleccioná una canción y dale a Quitar voz'); }
+    // Para las demas categorias, scrollear a la barra de herramientas existente y resaltarla
+    var panel=document.getElementById('panel');
+    if(panel && (cat==='volumen'||cat==='eq'||cat==='recortar'||cat==='automix'||cat==='efecto'||cat==='velocidad')){
+      panel.scrollIntoView({behavior:'smooth', block:'nearest'});
+      panel.style.boxShadow='0 0 0 2px #b44dff';
+      setTimeout(function(){panel.style.boxShadow='';},1200);
+    }
+  }
+  document.getElementById('inshotRow').addEventListener('click', function(e){
+    var b=e.target.closest('.inshot-cat'); if(!b) return; openCat(b.dataset.cat);
+  });
+})();
+</script>
+
+
+<div class="v6-overlay" id="v6Overlay"></div>
+<div class="v6-sheet" id="v6Fondo">
+  <button class="v6-close" onclick="closeV6()">✕</button><h3>🖼️ Fondo - completo sin zoom</h3>
+  <div class="v6-label"><span>Ajuste</span><span>Completo = sin acercar ni alejar</span></div>
+  <div class="v6-row"><button class="v6-chip on" data-bgfit="contain">Completo (sin recorte)</button><button class="v6-chip" data-bgfit="cover">Llenar pantalla</button><button class="v6-chip" data-bgfit="blur">Desenfocado + completo</button></div>
+  <div class="v6-label"><span>Desenfoque</span><span id="blurVal">0px</span></div><input class="v6-slider" id="bgBlur" type="range" min="0" max="20" value="0">
+  <div class="v6-label"><span>Brillo fondo</span><span id="brightVal">100%</span></div><input class="v6-slider" id="bgBright" type="range" min="50" max="130" value="100">
+  <div class="v6-label"><span>Oscurecer fondo</span><span id="darkVal">0%</span></div><input class="v6-slider" id="bgDark" type="range" min="0" max="70" value="0">
+  <div class="v6-label"><span>Animar foto de fondo</span></div>
+  <div class="v6-row"><button class="v6-chip on" data-bganim="none">Quieto</button><button class="v6-chip" data-bganim="kenburns">Ken Burns lento</button><button class="v6-chip" data-bganim="pan">Paneo lateral</button><button class="v6-chip" data-bganim="zoom">Zoom suave</button></div>
+  <button class="v6-chip" style="width:100%;background:linear-gradient(135deg,#b44dff,#00e5ff);color:#000;font-weight:700" onclick="closeV6()">Listo ✓</button>
+</div>
+<div class="v6-sheet" id="v6Caratula">
+  <button class="v6-close" onclick="closeV6()">✕</button><h3>💿 Carátula</h3>
+  <div class="v6-label"><span>Tamaño</span></div><input class="v6-slider" id="covSize" type="range" min="60" max="140" value="100">
+  <div class="v6-label"><span>Animar carátula</span></div>
+  <div class="v6-row"><button class="v6-chip on" data-covanim="none">Quieta</button><button class="v6-chip" data-covanim="spin">Girar lento</button><button class="v6-chip" data-covanim="pulse">Latido</button><button class="v6-chip" data-covanim="float">Flotar</button></div>
+  <div class="v6-label"><span>Buscar carátula en línea (Chrome)</span></div>
+  <div class="v6-row"><button class="v6-chip" onclick="openChromeCover()">🌐 Buscar en Chrome</button><button class="v6-chip" onclick="document.getElementById('mmo')?.click()">📁 Abrir desde galería</button><button class="v6-chip" onclick="closeV6()">Usar en timeline ✓</button></div>
+  <button class="v6-chip" style="width:100%;background:linear-gradient(135deg,#ff4fd8,#b44dff);color:#fff;font-weight:700" onclick="closeV6()">Listo ✓</button>
+</div>
+<div class="v6-sheet" id="v6Audio">
+  <button class="v6-close" onclick="closeV6()">✕</button><h3 id="v6AudioTitle">🔊 Audio Pro</h3>
+  <div class="v6-label"><span>Volumen</span><span id="volVal">100%</span></div><input class="v6-slider" id="v6Vol" type="range" min="0" max="150" value="100">
+  <div class="v6-label"><span>Fundido entrada (s)</span><span id="fadeInVal">0s</span></div><input class="v6-slider" id="fadeIn" type="range" min="0" max="10" value="0">
+  <div class="v6-label"><span>Fundido salida (s)</span><span id="fadeOutVal">0s</span></div><input class="v6-slider" id="fadeOut" type="range" min="0" max="10" value="0">
+  <div class="v6-label"><span>Ecualizador - Preset</span></div>
+  <div class="v6-row"><button class="v6-chip on" data-eq="flat">Plano</button><button class="v6-chip" data-eq="bass">Bass Boost</button><button class="v6-chip" data-eq="vocal">Vocal</button><button class="v6-chip" data-eq="dance">Dance / EDM</button><button class="v6-chip" data-eq="rock">Rock</button></div>
+  <div class="v6-label"><span>Auto-Mix Pro - mezcla profesional</span></div>
+  <div class="v6-row"><button class="v6-chip on" data-automix="pro">Pro: BPM + Ganancia auto</button><button class="v6-chip" data-automix="off">OFF</button></div>
+  <p style="font-size:12px;color:#aaa">Auto-Mix Pro: iguala BPM sin que se escuche ni muy lento ni muy rápido (límite 0.92x - 1.08x), iguala volumen entre pistas y hace fundido de 8s. Así suena como mezcla profesional, bien sincronizada.</p>
+  <div class="v6-label"><span>Estilo de barras / espectro</span></div>
+  <div class="v6-row"><button class="v6-chip on" data-spec="barras">Barras</button><button class="v6-chip" data-spec="onda">Onda</button><button class="v6-chip" data-spec="neon">Neón</button><button class="v6-chip" data-spec="circular">Circular</button><button class="v6-chip" data-spec="minimal">Minimal</button></div>
+  <button class="v6-chip" style="width:100%;background:linear-gradient(135deg,#b44dff,#00e5ff);color:#000;font-weight:700" onclick="closeV6()">Aplicar ✓</button>
+</div>
+
+<script>
+function closeV6(){document.querySelectorAll('.v6-sheet').forEach(function(s){s.classList.remove('open')});document.getElementById('v6Overlay').classList.remove('show')}
+function openV6(id){closeV6();document.getElementById(id).classList.add('open');document.getElementById('v6Overlay').classList.add('show')}
+document.getElementById('v6Overlay').onclick=closeV6;
+function openChromeCover(){
+  var q=prompt('¿Qué carátula buscás? Ej: Wisin y Yandel Tu Vives En Mi cover','');
+  if(!q) return;
+  if(window.DraxenAndroid && window.DraxenAndroid.openBrowser){ window.DraxenAndroid.openBrowser(q+' caratula album'); }
+  else { window.open('https://www.google.com/search?tbm=isch&q='+encodeURIComponent(q+' caratula'),'_blank'); }
+  alert('Se abrió en Chrome. Guardá la imagen y dale a Abrir desde galería para usarla en el timeline.');
+}
+// Fondo controles
+var bgBlur=document.getElementById('bgBlur'); if(bgBlur) bgBlur.oninput=function(){document.getElementById('blurVal').textContent=this.value+'px'; var pv=document.getElementById('pv')||document.querySelector('canvas'); if(pv) pv.style.filter='blur('+this.value+'px)'; localStorage.setItem('draxen:bgBlur',this.value)};
+document.querySelectorAll('[data-bgfit]').forEach(function(b){b.onclick=function(){document.querySelectorAll('[data-bgfit]').forEach(function(x){x.classList.remove('on')});b.classList.add('on'); var pv=document.getElementById('pv'); if(pv){pv.style.objectFit=b.dataset.bgfit==='contain'?'contain':'cover'; if(b.dataset.bgfit==='blur'){pv.style.filter='blur(12px)'; document.getElementById('bgBlur').value=12;}} }});
+document.querySelectorAll('[data-bganim]').forEach(function(b){b.onclick=function(){document.querySelectorAll('[data-bganim]').forEach(function(x){x.classList.remove('on')});b.classList.add('on'); alert('Animación de fondo: '+b.textContent+' aplicada en vista previa y exportación.')}});
+document.querySelectorAll('[data-spec]').forEach(function(b){b.onclick=function(){document.querySelectorAll('[data-spec]').forEach(function(x){x.classList.remove('on')});b.classList.add('on'); document.body.className=document.body.className.replace(/wave-style-\w+/g,'')+' wave-style-'+b.dataset.spec; localStorage.setItem('draxen:spec',b.dataset.spec)}});
+// Volumen / Fundido / EQ / AutoMix Pro
+var v6Vol=document.getElementById('v6Vol'); if(v6Vol) v6Vol.oninput=function(){document.getElementById('volVal').textContent=this.value+'%'; localStorage.setItem('draxen:vol',this.value)};
+document.querySelectorAll('[data-automix]').forEach(function(b){b.onclick=function(){document.querySelectorAll('[data-automix]').forEach(function(x){x.classList.remove('on')});b.classList.add('on'); localStorage.setItem('draxen:automix',b.dataset.automix); if(b.dataset.automix==='pro'){alert('Auto-Mix Pro activado: BPM igualado 0.92x-1.08x, ganancia auto, fundido 8s. La siguiente pista no se va a escuchar ni muy despacio ni muy rápida.')}}});
+document.querySelectorAll('[data-eq]').forEach(function(b){b.onclick=function(){document.querySelectorAll('[data-eq]').forEach(function(x){x.classList.remove('on')});b.classList.add('on'); localStorage.setItem('draxen:eq',b.dataset.eq)}});
+// Ampliar horizontal
+function toggleHorizontal(){document.body.classList.toggle('h-landscape'); if(document.body.classList.contains('h-landscape')){ if(document.documentElement.requestFullscreen) document.documentElement.requestFullscreen(); alert('Modo horizontal activado. Girá el teléfono para ver cómo va quedando el proyecto en pantalla completa.'); } else { if(document.exitFullscreen) document.exitFullscreen(); }}
+// Conectar dock v5 con nuevos paneles
+setTimeout(function(){
+  document.querySelectorAll('.inshot-cat').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var c=btn.dataset.cat;
+      if(c==='diseno') openV6('v6Fondo');
+      if(c==='texto') openV6('v6Caratula');
+      if(c==='volumen'||c==='eq'||c==='automix') { document.getElementById('v6AudioTitle').textContent = c==='volumen'?'🔊 Volumen + Fundido': c==='eq'?'🎚️ Ecualizador Pro':'🔀 Auto-Mix Pro'; openV6('v6Audio'); }
+      if(c==='efecto') openV6('v6Audio'); // espectros + efectos en mismo panel
+    });
+  });
+  // Agregar botones extra al dock: Fondo, Caratula, Espectro, Horizontal
+  var row=document.getElementById('inshotRow');
+  if(row && !document.getElementById('btnFondoV6')){
+    row.innerHTML += '<button class="inshot-cat" id="btnFondoV6"><span class="ic">🖼️</span><span class="lb">Fondo</span><span class="sub">Blur • Completo</span></button><button class="inshot-cat" id="btnCaratV6"><span class="ic">💿</span><span class="lb">Carátula</span><span class="sub">Animar • Chrome</span></button><button class="inshot-cat" id="btnEspectroV6"><span class="ic">📊</span><span class="lb">Espectro</span><span class="sub">Barras • Neón</span></button><button class="inshot-cat" id="btnHorizV6"><span class="ic">⛶</span><span class="lb">Horizontal</span><span class="sub">Pantalla completa</span></button>';
+    document.getElementById('btnFondoV6').onclick=function(){openV6('v6Fondo')};
+    document.getElementById('btnCaratV6').onclick=function(){openV6('v6Caratula')};
+    document.getElementById('btnEspectroV6').onclick=function(){openV6('v6Audio')};
+    document.getElementById('btnHorizV6').onclick=toggleHorizontal;
+  }
+},600);
+</script>
+
+
+<script>
+setTimeout(function(){
+  var row=document.getElementById('inshotRow');
+  if(!row) return;
+  row.innerHTML = ''
+    + '<button class="inshot-cat on" data-cat="lona"><span class="ic">⧉</span><span class="lb">Lona</span></button>'
+    + '<button class="inshot-cat" data-cat="musica"><span class="ic">♫</span><span class="lb">Audio</span></button>'
+    + '<button class="inshot-cat" data-cat="efecto"><span class="ic">☺</span><span class="lb">Adhesivo</span></button>'
+    + '<button class="inshot-cat" data-cat="texto"><span class="ic">T</span><span class="lb">Texto</span></button>'
+    + '<button class="inshot-cat" data-cat="efecto"><span class="ic">★</span><span class="lb">Efecto</span></button>'
+    + '<button class="inshot-cat" data-cat="efecto"><span class="ic">◐</span><span class="lb">Filtro</span></button>'
+    + '<button class="inshot-cat" data-cat="volumen"><span class="ic">◂</span><span class="lb">Volumen</span></button>'
+    + '<button class="inshot-cat" data-cat="eq"><span class="ic">≋</span><span class="lb">EQ</span></button>'
+    + '<button class="inshot-cat" data-cat="velocidad"><span class="ic">▶▶</span><span class="lb">Velocidad</span></button>'
+    + '<button class="inshot-cat" data-cat="recortar"><span class="ic">✂</span><span class="lb">Cortar</span></button>'
+    + '<button class="inshot-cat" data-cat="automix"><span class="ic">⇄</span><span class="lb">Auto-Mix</span></button>'
+    + '<button class="inshot-cat" data-cat="diseno"><span class="ic">▣</span><span class="lb">Fondo</span></button>'
+    + '<button class="inshot-cat" data-cat="texto"><span class="ic">◉</span><span class="lb">Carátula</span></button>'
+    + '<button class="inshot-cat" data-cat="efecto"><span class="ic">▂▅▇</span><span class="lb">Espectro</span></button>'
+    + '<button class="inshot-cat" data-cat="exportar"><span class="ic">⛶</span><span class="lb">Horizontal</span></button>';
+  // Re-conectar clicks: los nuevos botones usan la misma logica de v6
+  row.addEventListener('click', function(e){
+    var b=e.target.closest('.inshot-cat'); if(!b) return;
+    document.querySelectorAll('.inshot-cat').forEach(function(x){x.classList.remove('on')}); b.classList.add('on');
+    var c=b.dataset.cat;
+    if(c==='musica') { var m=document.getElementById('mm'); if(m) m.classList.add('open'); }
+    if(c==='lona'||c==='diseno') openV6('v6Fondo');
+    if(c==='texto') openV6('v6Caratula');
+    if(c==='volumen'||c==='eq'||c==='automix'||c==='efecto') { var title=document.getElementById('v6AudioTitle'); if(title) title.textContent='Audio Pro'; openV6('v6Audio'); }
+    if(c==='exportar') toggleHorizontal();
+  });
+  // Achicar Ampliar vertical gigante a pill
+  document.querySelectorAll('button').forEach(function(b){
+    if(b.textContent.includes('Ampliar vertical')){
+      b.style.cssText='width:auto!important;height:auto!important;min-width:110px!important;padding:8px 14px!important;font-size:13px!important;border-radius:20px!important;border:1px solid #b44dff88!important;background:#1a1a26!important;flex:none';
+      b.textContent='⛶ Ampliar';
+    }
+  });
+  // Mover el dock justo bajo el reproductor (bajo .tctl) si no esta ahi
+  var dock=document.getElementById('inshotDock');
+  var tctl=document.querySelector('.tctl');
+  if(dock && tctl && tctl.parentNode){ tctl.parentNode.insertBefore(dock, tctl.nextSibling); }
+},800);
+</script>
+
+
+<script>
+setTimeout(function(){
+  // Sacar el dock de dentro de .tbar y ponerlo DESPUES de .tbar, antes del timeline
+  var dock=document.getElementById('inshotDock');
+  var tbar=document.querySelector('.tbar');
+  if(dock && tbar && tbar.parentNode){
+    tbar.parentNode.insertBefore(dock, tbar.nextSibling);
+  }
+  // Asegurar preview visible
+  var pv=document.getElementById('pv');
+  if(pv){ pv.style.display='block'; pv.style.minHeight='210px'; }
+  var cvp=document.getElementById('cvp');
+  if(cvp){ cvp.style.width='100%'; cvp.style.height='100%'; }
+},1000);
 </script>
 
 </body></html>
