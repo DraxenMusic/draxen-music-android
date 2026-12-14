@@ -201,8 +201,8 @@ public class MainActivity extends Activity {
                 sb.append("]");
                 String out = sb.toString();
                 if (!out.equals("[]")) return out;
-                // Fallback V34: MediaStore vacío (canciones en Download sin indexar) -> escanear carpetas directo
                 try {
+                    char Q = (char)34;
                     java.util.ArrayList<File> roots = new java.util.ArrayList<>();
                     roots.add(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS));
                     roots.add(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC));
@@ -224,14 +224,18 @@ public class MainActivity extends Activity {
                                 if (k.isDirectory()) { if (scanned < 600) stack.add(k); }
                                 else {
                                     String n = k.getName().toLowerCase();
-                                    if (n.endsWith(".mp3")||n.endsWith(".m4a")||n.endsWith(".wav")||n.endsWith(".flac")||n.endsWith(".ogg")||n.endsWith(".aac")) {
+                                    if (n.endsWith(".mp3") || n.endsWith(".m4a") || n.endsWith(".wav") || n.endsWith(".flac") || n.endsWith(".ogg") || n.endsWith(".aac")) {
                                         scanned++;
                                         long id = 900000000L + Math.abs((long)k.getAbsolutePath().hashCode());
                                         fileMap.put(id, k.getAbsolutePath());
                                         if (!first2) sb2.append(",");
                                         first2 = false;
-                                        String title = k.getName().replaceAll("(?i)\.(mp3|m4a|wav|flac|ogg|aac)$", "");
-                                        sb2.append("\"id\":").append(id).append(","\"name\":"").append(esc(title)).append("\","\"artist\":"Archivo local\","album":0,"dur":180000}");
+                                        String title = k.getName().replaceAll("(?i)[.](mp3|m4a|wav|flac|ogg|aac)$", "");
+                                        sb2.append("{").append(Q).append("id").append(Q).append(":").append(id);
+                                        sb2.append(",").append(Q).append("name").append(Q).append(":").append(Q).append(esc(title)).append(Q);
+                                        sb2.append(",").append(Q).append("artist").append(Q).append(":").append(Q).append("Archivo local").append(Q);
+                                        sb2.append(",").append(Q).append("album").append(Q).append(":0");
+                                        sb2.append(",").append(Q).append("dur").append(Q).append(":180000}");
                                     }
                                 }
                             }
