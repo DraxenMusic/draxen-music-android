@@ -231,7 +231,7 @@ public class MainActivity extends Activity {
                                         if (!first2) sb2.append(",");
                                         first2 = false;
                                         String title = k.getName().replaceAll("(?i)\.(mp3|m4a|wav|flac|ogg|aac)$", "");
-                                        sb2.append("{\"id\":").append(id).append(",\"name\":\"").append(esc(title)).append("\",\"artist\":\"Archivo local\",\"album\":0,\"dur\":180000}");
+                                        sb2.append("\"id\":").append(id).append(","\"name\":"").append(esc(title)).append("\","\"artist\":"Archivo local\","album":0,"dur":180000}");
                                     }
                                 }
                             }
