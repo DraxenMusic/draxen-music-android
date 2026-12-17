@@ -8,8 +8,12 @@ import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.ShortcutInfo;
+import android.content.pm.ShortcutManager;
 import android.database.Cursor;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.drawable.Icon;
 import android.media.MediaCodec;
 import android.media.MediaExtractor;
 import android.media.MediaFormat;
@@ -47,7 +51,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 
 /**
- * Draxen Music: carga app/src/main/assets/index.html en un WebView, sin internet.
+ * Draxen: carga app/src/main/assets/index.html en un WebView, sin internet.
  * La app web esta en index.html; aqui solo vive lo nativo:
  *  - selector de archivos (+ Cancion, + Sample, Importar)
  *  - guardado en Descargas/Draxen
@@ -87,7 +91,7 @@ public class MainActivity extends Activity {
                 if (!HOST.equals(u.getHost())) return null;
                 String path = u.getPath();
                 if (path == null || path.equals("/")) path = "/index.html";
-                if (path.startsWith("/media/") || path.startsWith("/cover/") || path.startsWith("/cache/")) return serveNative(path);
+                if (path.startsWith("/media/") || path.startsWith("/cover/") || path.startsWith("/cache/")) return serveNative(path, request.getRequestHeaders());
                 try {
                     InputStream is = getAssets().open(path.substring(1));
                     return new WebResourceResponse(mime(path), "utf-8", is);
@@ -118,19 +122,64 @@ public class MainActivity extends Activity {
         web.loadUrl("https://" + HOST + "/index.html");
     }
 
+    /** Entrega solo los primeros n bytes (para respuestas parciales de audio). */
+    private static class LimitedStream extends java.io.FilterInputStream {
+        private long left;
+
+        LimitedStream(InputStream in, long n) {
+            super(in);
+            left = n;
+        }
+
+        @Override
+        public int read() throws java.io.IOException {
+            if (left <= 0) return -1;
+            int r = super.read();
+            if (r >= 0) left--;
+            return r;
+        }
+
+        @Override
+        public int read(byte[] b, int off, int len) throws java.io.IOException {
+            if (left <= 0) return -1;
+            int r = super.read(b, off, (int) Math.min(len, left));
+            if (r > 0) left -= r;
+            return r;
+        }
+    }
+
     private WebResourceResponse notFound() {
         return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, new ByteArrayInputStream(new byte[0]));
     }
 
     /** /media/<id> = cancion del telefono, /cover/<albumId> = portada, /cache/<archivo> = audio extraido. */
-    private WebResourceResponse serveNative(String path) {
+    private WebResourceResponse serveNative(String path, Map<String, String> rh) {
         try {
             if (path.startsWith("/media/")) {
                 long id = Long.parseLong(path.substring(7));
                 Uri mu = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id);
                 AssetFileDescriptor afd = getContentResolver().openAssetFileDescriptor(mu, "r");
+                long len = afd.getLength();
+                String rg = rh == null ? null : rh.get("Range");
                 Map<String, String> hd = new HashMap<>();
-                if (afd.getLength() > 0) hd.put("Content-Length", String.valueOf(afd.getLength()));
+                hd.put("Accept-Ranges", "bytes");
+                if (rg != null && rg.startsWith("bytes=") && len > 0) {
+                    String[] pr = rg.substring(6).split("-");
+                    long a = Long.parseLong(pr[0].trim());
+                    long b = (pr.length > 1 && !pr[1].trim().isEmpty()) ? Long.parseLong(pr[1].trim()) : len - 1;
+                    if (b >= len) b = len - 1;
+                    InputStream is = afd.createInputStream();
+                    long sk = 0;
+                    while (sk < a) {
+                        long n = is.skip(a - sk);
+                        if (n <= 0) break;
+                        sk += n;
+                    }
+                    hd.put("Content-Range", "bytes " + a + "-" + b + "/" + len);
+                    hd.put("Content-Length", String.valueOf(b - a + 1));
+                    return new WebResourceResponse("audio/mpeg", null, 206, "Partial Content", hd, new LimitedStream(is, b - a + 1));
+                }
+                if (len > 0) hd.put("Content-Length", String.valueOf(len));
                 return new WebResourceResponse("audio/mpeg", null, 200, "OK", hd, afd.createInputStream());
             }
             if (path.startsWith("/cover/")) {
@@ -309,7 +358,7 @@ public class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         String js = "(function(){var m=document.querySelectorAll('.modal.open');"
-                + "if(m.length){m[m.length-1].classList.remove('open');return 1}return 0})()";
+                + "if(m.length){m[m.length-1].classList.remove('open');return 1}if(window.hasMenu&&hasMenu()){goBack();return 1}return 0})()";
         web.evaluateJavascript(js, value -> {
             if (!"1".equals(value)) finish();
         });
@@ -430,6 +479,37 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void pinShortcut(final String label, final String dataUrl) {
+            runOnUiThread(() -> {
+                try {
+                    ShortcutManager sm = getSystemService(ShortcutManager.class);
+                    if (sm == null || !sm.isRequestPinShortcutSupported()) {
+                        callJs("toast('Tu launcher no permite crear accesos directos',4000)");
+                        return;
+                    }
+                    Icon icon;
+                    int comma = dataUrl == null ? -1 : dataUrl.indexOf(',');
+                    if (comma > 0) {
+                        byte[] raw = Base64.decode(dataUrl.substring(comma + 1), Base64.DEFAULT);
+                        icon = Icon.createWithBitmap(BitmapFactory.decodeByteArray(raw, 0, raw.length));
+                    } else {
+                        icon = Icon.createWithResource(MainActivity.this, R.mipmap.ic_launcher);
+                    }
+                    Intent li = new Intent(MainActivity.this, MainActivity.class);
+                    li.setAction(Intent.ACTION_MAIN);
+                    ShortcutInfo si = new ShortcutInfo.Builder(MainActivity.this, "draxen_" + System.currentTimeMillis())
+                            .setShortLabel(label == null || label.isEmpty() ? "Draxen" : label)
+                            .setIcon(icon)
+                            .setIntent(li)
+                            .build();
+                    sm.requestPinShortcut(si, null);
+                } catch (Exception e) {
+                    callJs("toast('No se pudo crear el acceso directo',4000)");
+                }
+            });
+        }
+
+        @JavascriptInterface
         public void landscape(final boolean on) {
             runOnUiThread(() -> setRequestedOrientation(on
                     ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
@@ -456,7 +536,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void exportProgress(int pct, String text) {
             NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-            nm.notify(ExportService.ID, ExportService.build(MainActivity.this, pct, "Exportando en Draxen Music - " + pct + "%", text, true));
+            nm.notify(ExportService.ID, ExportService.build(MainActivity.this, pct, "Exportando en Draxen - " + pct + "%", text, true));
         }
 
         @JavascriptInterface
